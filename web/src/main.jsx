@@ -1,5 +1,5 @@
 import { createRoot } from 'react-dom/client';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import '@fontsource/ibm-plex-sans/400.css';
 import '@fontsource/ibm-plex-sans/500.css';
 import '@fontsource/ibm-plex-sans/600.css';
@@ -88,6 +88,18 @@ function App() {
   const [route, setRoute] = useState(location.hash.slice(1));
   const [password, setPassword] = useState(false);
   const [menu, setMenu] = useState(false);
+  useEffect(() => {
+    if (!menu) return;
+    const esc = (e) => { if (e.key === 'Escape') setMenu(false); };
+    document.body.style.overflow = 'hidden';
+    window.addEventListener('keydown', esc);
+    document.querySelector('aside .close')?.focus({ preventScroll: true });
+    return () => {
+      document.body.style.overflow = '';
+      window.removeEventListener('keydown', esc);
+      document.querySelector('.burger')?.focus({ preventScroll: true });
+    };
+  }, [menu]);
   const [section, detail] = route.split('/');
   window.onhashchange = () => { setRoute(location.hash.slice(1)); window.scrollTo(0, 0); };
   if (!session) return <p style={{ padding: 24 }}>{error || 'Cargando…'}</p>;
@@ -104,6 +116,7 @@ function App() {
   return (
     <div className="shell">
       <header className="top">
+        <button className="burger" aria-label="Abrir menú" aria-expanded={menu} onClick={() => setMenu(true)}><Menu size={22} /></button>
         <div className="mark"><i>{settings.business[0]}</i><strong>{settings.business}</strong></div>
         {user.demo && <span className="tag">Demo</span>}
       </header>
@@ -124,10 +137,6 @@ function App() {
       </aside>
       {menu && <div className="shade" onClick={() => setMenu(false)} />}
       <main>{View ? <View key={route} start={detail} user={user} settings={settings} reload={load} go={go} /> : <p>Tu rol todavía no tiene secciones habilitadas.</p>}</main>
-      <nav className="bottom">
-        {pages.slice(0, 4).map(link)}
-        <button aria-expanded={menu} onClick={() => setMenu(true)}><Menu size={18} />Más</button>
-      </nav>
       {password && <NewPassword reload={load} onClose={() => setPassword(false)} />}
       <Toasts />
     </div>
