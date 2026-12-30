@@ -1,22 +1,17 @@
 import { useEffect, useState } from 'react';
 import { api, useData, useForm, Page, Modal, Field, Tabs, SearchBox, Add, Sheet, toast, money, dueDay, today } from '../ui.jsx';
 import NewOrder from './NewOrder.jsx';
+import { DeliveryForm } from './Delivery.jsx';
 
 const LABEL = { pendiente: 'Pendiente', aprobado: 'Aprobado', preparado: 'Preparado', en_reparto: 'En reparto', entregado: 'Entregado', parcial: 'Parcial', rechazado: 'Rechazado', anulado: 'Anulado' };
 const NEXT = { pendiente: ['aprobado', 'Aprobar'], aprobado: ['preparado', 'Marcar preparado'], preparado: ['en_reparto', 'Enviar a reparto'] };
 
-function Delivery({ order, result, onClose }) {
-  const [qty, setQty] = useState(Object.fromEntries(order.items.map((i) => [i.id, i.qty])));
+function Cancel({ order, onClose }) {
   const [f, bind] = useForm({ note: '' });
-  const title = { entregado: 'Confirmar entrega', parcial: 'Entrega parcial', rechazado: 'Entrega rechazada', anulado: 'Anular pedido' }[result];
   return (
-    <Modal title={`${title}, pedido #${order.id}`} submit={title} done="Pedido actualizado" onClose={onClose}
-      onSubmit={() => api(`/orders/${order.id}/status`, { status: result, delivered: qty, note: f.note })}>
-      {result === 'parcial' && order.items.map((i) => (
-        <Field key={i.id} label={`${i.name} (pidió ${i.qty})`} type="number" min="0" max={i.qty} value={qty[i.id]} onChange={(v) => setQty({ ...qty, [i.id]: v })} />
-      ))}
-      {result === 'entregado' ? <p>Se entrega el pedido completo a {order.client}.</p>
-        : <Field label="Motivo" required {...bind('note')} />}
+    <Modal title={`Anular pedido #${order.id}`} submit="Anular pedido" done="Pedido anulado" onClose={onClose}
+      onSubmit={() => api(`/orders/${order.id}/status`, { status: 'anulado', note: f.note })}>
+      <Field label="Motivo" required {...bind('note')} />
     </Modal>
   );
 }
@@ -46,9 +41,7 @@ function Detail({ order: o, users, office, can, next, onNext, onAssign, onResult
       </dl>
       {can && isOpen(o) && <div className="actions wide">
         {o.status === 'en_reparto' ? <>
-          <button className="alt" onClick={() => onResult('rechazado')}>Rechazado</button>
-          <button className="alt" onClick={() => onResult('parcial')}>Parcial</button>
-          <button onClick={() => onResult('entregado')}>Entregado</button>
+          <button onClick={() => onResult('entrega')}>Registrar entrega</button>
         </> : <>
           {office && <button className="alt danger" onClick={() => onResult('anulado')}>Anular</button>}
           {next && <button onClick={onNext}>{next[1]}</button>}
@@ -62,7 +55,7 @@ export default function Orders(props) {
   return props.start === 'nuevo' && props.user.permissions.pedidos === 2 ? <NewOrder {...props} /> : <OrderList {...props} />;
 }
 
-function OrderList({ user, start, go }) {
+function OrderList({ user, settings, start, go }) {
   const { data, error, load } = useData('/orders');
   const [modal, setModal] = useState(null);
   const [filter, setFilter] = useState(start || 'abiertos');
@@ -108,7 +101,7 @@ function OrderList({ user, start, go }) {
             <span className="what muted">{o.items.map((i) => `${i.qty} × ${i.name}`).join(', ')}</span>
             <span className="by muted">{o.deliverer}</span>
             <span className="go">{o.status === 'en_reparto' && can
-              ? <button className="soft" onClick={() => setModal({ type: 'detail', id: o.id })}>Registrar entrega</button>
+              ? <button className="soft" onClick={() => setModal({ type: 'entrega', order: o })}>Registrar entrega</button>
               : nextOf(o) && <button className="soft" onClick={() => advance(o)}>{nextOf(o)[1]}</button>}</span>
           </li>
         ))}</ul>
@@ -116,7 +109,8 @@ function OrderList({ user, start, go }) {
       {shown && <Detail order={shown} users={users} office={office} can={can} next={nextOf(shown)} onNext={() => advance(shown)}
         onAssign={(id) => act(`/orders/${shown.id}/assign`, { deliverer_id: id })}
         onResult={(type) => setModal({ type, order: shown })} onClose={() => setModal((m) => (m?.type === 'detail' ? null : m))} />}
-      {modal?.order && <Delivery order={modal.order} result={modal.type} onClose={close} />}
+      {modal?.type === 'anulado' && <Cancel order={modal.order} onClose={close} />}
+      {modal?.type === 'entrega' && <DeliveryForm order={modal.order} user={user} settings={settings} onClose={close} />}
     </Page>
   );
 }

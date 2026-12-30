@@ -180,3 +180,17 @@ dl{display:grid;grid-template-columns:80px 1fr;gap:8px 12px;align-items:center;m
 .cart li .icon{justify-self:end;margin-right:-8px}
 .group{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:10px}.group h2{margin:0}
 @media(max-width:1120px){body:has(.checkout) .toast{bottom:calc(84px + env(safe-area-inset-bottom))}}
+
+/* Vendedor */
+.cta{width:100%;min-height:52px;font-size:16px;margin-bottom:16px}
+.route button{width:100%;justify-content:space-between;text-align:left;background:none;border:0;color:var(--ink);padding:14px 16px;font-weight:400}.route button:hover{background:#fafcfb}
+.route span span{display:block}.route svg{flex:none;color:var(--muted)}.route .bar{height:6px;margin:0 16px 16px;border-radius:3px}.route .bar i{border-radius:3px}
+.stops li{padding:14px 16px;border-bottom:1px solid var(--line)}.stops li:last-child{border-bottom:0}.stops p{margin:4px 0 0}
+.stop{display:flex;justify-content:space-between;gap:14px}.stop b,.stop .muted{display:block}
+.stop-actions{display:flex;gap:8px;flex-wrap:wrap}.stops .stop-actions{margin-top:12px}.stops .stop-actions button{margin-left:auto}
+.btn{display:inline-flex;align-items:center;gap:6px;min-height:36px;padding:6px 14px;border:1px solid var(--field);border-radius:6px;background:var(--surface);color:var(--ink);font-weight:500;text-decoration:none}.btn:hover{background:var(--bg)}
+.choice{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;margin-top:6px;border:1px solid var(--field);border-radius:6px;overflow:hidden}
+.choice button{border:0;border-left:1px solid var(--field);border-radius:0;background:var(--surface);color:var(--ink);padding:6px;font-weight:400;min-height:42px}.choice button:first-child{border-left:0}
+.choice button:hover{background:var(--bg)}.choice button[aria-pressed=true]{background:var(--brand-soft);color:var(--brand);font-weight:600}.choice button:focus-visible{outline-offset:-2px}
+@media(max-width:760px){.btn{min-height:42px}.actions{flex-wrap:wrap}}
+@media(min-width:761px){.cta{width:auto;min-width:240px}}

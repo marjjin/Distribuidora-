@@ -8,7 +8,7 @@ const r = Router();
 const mine = (u) => (u.own_only ? `AND (o.seller_id=${Number(u.id)} OR o.deliverer_id=${Number(u.id)})` : '');
 
 r.get('/orders', need('pedidos'), (req, res) => {
-  const orders = all(`SELECT o.*, c.name client, c.zone, c.address, s.name seller, d.name deliverer FROM orders o
+  const orders = all(`SELECT o.*, c.name client, c.zone, c.address, c.phone, ${req.user.permissions.caja ? BALANCE : 'NULL'} balance, s.name seller, d.name deliverer FROM orders o
     JOIN clients c ON c.id=o.client_id JOIN users s ON s.id=o.seller_id JOIN users d ON d.id=o.deliverer_id
     WHERE 1=1 ${mine(req.user)} ORDER BY o.id DESC LIMIT 500`);
   const items = all(`SELECT i.order_id,i.id,i.qty,i.price,i.delivered_qty,p.name FROM order_items i JOIN products p ON p.id=i.product_id`);
@@ -101,6 +101,13 @@ r.post('/orders/:id/status', need('pedidos', 2), (req, res) => {
       }
       if (to === 'parcial' && (!delivered || delivered === ordered)) fail('En una entrega parcial tiene que quedar algo sin entregar.');
       run('UPDATE orders SET total=?, delivered_at=? WHERE id=?', total, now(), o.id);
+    }
+    const pay = req.body.payment;
+    if (pay && ['entregado', 'parcial'].includes(to)) {
+      if (!req.user.permissions.caja) fail('Tu rol no puede registrar cobros.', 403);
+      const amount = int(pay.amount, 'Importe', 1);
+      if (!settings().payment_methods.split(',').map((s) => s.trim()).includes(pay.method)) fail('Ese medio de pago no está habilitado.');
+      run('INSERT INTO payments(client_id,order_id,user_id,amount,method,at) VALUES(?,?,?,?,?,?)', o.client_id, o.id, req.user.id, amount, pay.method, now());
     }
     run('UPDATE orders SET status=?, note=? WHERE id=?', to, String(req.body.note || o.note || '').slice(0, 200), o.id);
     log(req.user.id, `Pasó el pedido #${o.id} a ${to.replace('_', ' ')}`);

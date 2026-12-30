@@ -1,7 +1,32 @@
 import { useState } from 'react';
-import { api, useData, useForm, Page, Table, Modal, Field, Check, SearchBox, Add, Tabs, money, toCents, fromCents, when } from '../ui.jsx';
+import { MapPin, Phone } from 'lucide-react';
+import { Payment } from './Cash.jsx';
+import { startOrder } from './NewOrder.jsx';
+import { mapUrl } from './Delivery.jsx';
+import { api, useData, useForm, Page, Table, Modal, Field, Check, SearchBox, Add, Tabs, Sheet, money, toCents, fromCents, when } from '../ui.jsx';
 
-function ClientForm({ client, lists, user, onClose }) {
+function ClientSheet({ client: c, user, onOrder, onPay, onEdit, onClose }) {
+  const place = [c.address, c.zone].filter(Boolean).join(', ');
+  const p = user.permissions;
+  return (
+    <Sheet title={c.name} onClose={onClose}>
+      <div className="who"><div className="muted">{place || 'Sin dirección'}</div>{!c.approved && <span className="tag warn">Por aprobar</span>}</div>
+      {(c.address || c.phone) && <div className="stop-actions">
+        {c.address && <a className="btn" href={mapUrl(place)} target="_blank" rel="noreferrer"><MapPin size={16} />Mapa</a>}
+        {c.phone && <a className="btn" href={`tel:${c.phone.replace(/[^\d+]/g, '')}`}><Phone size={16} />{c.phone}</a>}
+      </div>}
+      <div className="grand"><span>{c.balance < 0 ? 'Saldo a favor' : 'Debe'}</span><b>{money(Math.abs(c.balance))}</b></div>
+      {!c.approved && user.own_only && <p className="muted">Vas a poder venderle cuando administración lo apruebe.</p>}
+      <div className="actions">
+        {p.clientes === 2 && <button className="alt" onClick={onEdit}>Editar</button>}
+        {p.caja > 0 && <button className="alt" onClick={onPay}>Cobrar</button>}
+        {p.pedidos === 2 && !!c.approved && <button onClick={onOrder}>Nuevo pedido</button>}
+      </div>
+    </Sheet>
+  );
+}
+
+function ClientForm({ client, lists, user, settings, onClose }) {
   const [f, bind, setF] = useForm(client.id ? { ...client, credit: fromCents(client.credit_limit) } : { price_list_id: lists[0]?.id, approved: 1 });
   return (
     <Modal title={client.id ? 'Editar cliente' : 'Nuevo cliente'} submit="Guardar cliente" onClose={onClose}
@@ -16,27 +41,35 @@ function ClientForm({ client, lists, user, onClose }) {
         </div>
         <Check label="Aprobado para comprar" checked={f.approved} onChange={(v) => setF({ ...f, approved: v })} />
       </>}
+      {!client.id && user.own_only && settings.new_client_approval === '1' && <p className="muted">Administración lo tiene que aprobar antes del primer pedido.</p>}
     </Modal>
   );
 }
 
-export function Clients({ user }) {
+export function Clients({ user, settings, start, go }) {
   const { data, error, load } = useData('/clients');
   const [edit, setEdit] = useState(null);
+  const [view, setView] = useState(start || 'todos');
+  const [sheet, setSheet] = useState(null);
+  const [pay, setPay] = useState(null);
   const [q, setQ] = useState('');
   const can = user.permissions.clientes === 2;
-  const rows = (data?.clients || []).filter((c) => `${c.name} ${c.zone}`.toLowerCase().includes(q.toLowerCase()));
+  const rows = (data?.clients || []).filter((c) => (view === 'todos' || c.balance > 0) && `${c.name} ${c.zone}`.toLowerCase().includes(q.toLowerCase()));
   return (
     <Page title="Clientes" data={data} error={error} action={can && <Add onClick={() => setEdit({})}>Nuevo cliente</Add>}>
+      <Tabs value={view} onChange={setView} items={[['todos', 'Todos'], ['deuda', 'Con deuda', (data?.clients || []).filter((c) => c.balance > 0).length]]} />
       <div className="filters"><SearchBox label="Buscar por nombre o zona" value={q} onChange={setQ} /></div>
-      <Table rows={rows} empty="No hay clientes para mostrar." card={(c) => ({ title: c.name, open: can ? () => setEdit(c) : null, sub: [c.address, c.zone].filter(Boolean).join(', '),
+      <Table rows={rows} empty="No hay clientes para mostrar." card={(c) => ({ title: c.name, open: () => setSheet(c), sub: [c.address, c.zone].filter(Boolean).join(', '),
         right: <span className="amount">{c.balance > 0 ? money(c.balance) : 'Al día'}</span>, note: c.approved ? (c.balance > 0 && <span className="muted">Debe</span>) : <span className="tag warn">Por aprobar</span> })} cols={[
         { label: 'Cliente', render: (c) => <><b>{c.name}</b> {!c.approved && <span className="tag warn">Por aprobar</span>}<div className="muted">{c.address}</div></> },
         { label: 'Zona', render: (c) => c.zone }, { label: 'Teléfono', render: (c) => c.phone }, { label: 'Vendedor', render: (c) => c.seller },
         { label: 'Lista', render: (c) => c.price_list },
         { label: 'Debe', num: true, render: (c) => money(c.balance) },
-        { label: '', render: (c) => can && <button className="link" onClick={() => setEdit(c)}>Editar</button> }]} />
-      {edit && <ClientForm client={edit} lists={data.lists} user={user} onClose={() => { setEdit(null); load(); }} />}
+        { label: '', render: (c) => <button className="link" onClick={() => setSheet(c)}>Ver</button> }]} />
+      {sheet && <ClientSheet client={sheet} user={user} onClose={() => setSheet(null)} onOrder={() => { startOrder(user, sheet.id); go('pedidos/nuevo'); }}
+        onPay={() => { setPay(sheet); setSheet(null); }} onEdit={() => { setEdit(sheet); setSheet(null); }} />}
+      {pay && <Payment client={pay} clients={data.clients} methods={settings.payment_methods.split(',').map((s) => s.trim())} onClose={() => { setPay(null); load(); }} />}
+      {edit && <ClientForm client={edit} lists={data.lists} user={user} settings={settings} onClose={() => { setEdit(null); load(); }} />}
     </Page>
   );
 }

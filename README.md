@@ -24,7 +24,7 @@ Desarrollo: `npm run dev` (abre en http://localhost:5173). Pruebas: `npm test`.
 
 ## Demo en Vercel
 
-El despliegue en Vercel (`api/index.js`) es solo una demostración: usa una base en memoria con datos inventados, se entra sin contraseña y los cambios se pierden. No cargues datos reales. Para producción falta pasar la base a Supabase.
+El despliegue en Vercel (`api/index.js`) es solo una demostración: usa una base en memoria con datos inventados, se entra sin contraseña como administrador o como vendedor y los cambios se pierden. No cargues datos reales. Para producción falta pasar la base a Supabase.
 
 ## Publicarlo
 
@@ -40,7 +40,7 @@ Hacé copias de seguridad de la base. SQLite no sirve en hostings sin disco pers
 
 ## Todavía no incluye
 
-- App del vendedor pensada para celular, mapa y recorrido
+- Recorrido de reparto optimizado en un mapa propio (hoy abre cada dirección en Google Maps)
 - Trabajo sin conexión
 - Stock por vehículo (autoventa)
 - Reprogramar automáticamente lo que quedó sin entregar (hoy vuelve al stock)

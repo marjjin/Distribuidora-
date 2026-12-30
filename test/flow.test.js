@@ -54,10 +54,15 @@ test('circuito completo y permisos', async () => {
   await ok(seller('/orders/1/status', { status: 'preparado' }));
   await ok(seller('/orders/1/status', { status: 'en_reparto' }));
   const [o] = await ok(seller('/orders'));
-  await ok(seller('/orders/1/status', { status: 'parcial', delivered: { [o.items[0].id]: 3 }, note: 'Faltó lugar' }));
+  const partial = { status: 'parcial', delivered: { [o.items[0].id]: 3 }, note: 'Faltó lugar' };
+  assert.equal((await ok(seller('/seller'))).route, 1);
+  assert.equal((await seller('/orders/1/status', { ...partial, payment: { amount: 2000, method: 'Trueque' } })).status, 400);
+  assert.equal((await ok(seller('/orders')))[0].status, 'en_reparto', 'si falla el cobro no se registra la entrega');
+  await ok(seller('/orders/1/status', { ...partial, payment: { amount: 2000, method: 'Efectivo' } }));
   assert.equal((await ok(admin('/products')))[0].stock, 7);
 
-  await ok(seller('/payments', { client_id: 1, amount: 2000, method: 'Efectivo' }));
+  assert.equal((await ok(seller('/seller'))).cash, 2000);
+  assert.equal((await seller('/payments', { client_id: 2, amount: 10, method: 'Efectivo' })).status, 400, 'cliente de otro');
   assert.equal((await ok(admin('/cash'))).clients[0].balance, 1000);
   await ok(admin('/settlements', { user_id: 2, received: 1900 }));
   assert.equal((await admin('/payments/1/void', { reason: 'x' })).status, 409);

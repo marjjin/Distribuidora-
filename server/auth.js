@@ -46,13 +46,14 @@ export function logout(req, res) {
 }
 // En la demo no hay sesiones guardadas: cada instancia del hosting tiene su propia memoria.
 export const isDemo = () => process.env.DEMO === '1';
-export const demoEnter = (res) => res.cookie('demo', '1', { httpOnly: true, sameSite: 'strict', secure: true, maxAge: MAX_AGE });
+export const demoEnter = (res, as) => res.cookie('demo', as === 'vendedor' ? 'vendedor' : 'admin', { httpOnly: true, sameSite: 'strict', secure: true, maxAge: MAX_AGE });
 const USER = 'SELECT u.id,u.name,u.username,u.must_change,r.name role,r.permissions,r.own_only FROM users u JOIN roles r ON r.id=u.role_id';
 export function currentUser(req) {
   if (isDemo()) {
-    if (!/(?:^|;\s*)demo=1/.test(req.headers.cookie || '')) return null;
-    const admin = get(`${USER} WHERE u.id=1`);
-    return { ...admin, permissions: JSON.parse(admin.permissions), demo: true };
+    const as = /(?:^|;\s*)demo=(\w+)/.exec(req.headers.cookie || '')?.[1];
+    if (!as) return null;
+    const u = get(`${USER} WHERE u.id=?`, as === 'vendedor' ? 2 : 1);
+    return { ...u, permissions: JSON.parse(u.permissions), demo: true };
   }
   const t = readToken(req);
   if (!t) return null;

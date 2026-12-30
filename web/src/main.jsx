@@ -4,9 +4,11 @@ import '@fontsource/ibm-plex-sans/400.css';
 import '@fontsource/ibm-plex-sans/500.css';
 import '@fontsource/ibm-plex-sans/600.css';
 import './styles.css';
-import { House, ClipboardList, Store, Package, Boxes, Wallet, ChartColumn, Users as UsersIcon, Settings as Gear, Menu, X, KeyRound, LogOut } from 'lucide-react';
+import { Truck, House, ClipboardList, Store, Package, Boxes, Wallet, ChartColumn, Users as UsersIcon, Settings as Gear, Menu, X, KeyRound, LogOut } from 'lucide-react';
 import { api, useData, useForm, Field, Modal, Toasts } from './ui.jsx';
 import Home from './pages/Home.jsx';
+import SellerHome from './pages/SellerHome.jsx';
+import Route from './pages/Delivery.jsx';
 import Orders from './pages/Orders.jsx';
 import { Clients, Products, Stock } from './pages/Catalog.jsx';
 import Cash from './pages/Cash.jsx';
@@ -24,8 +26,8 @@ function Access({ session, reload }) {
     catch (err) { setError(err.message); }
     setBusy(false);
   }
-  const enter = async () => {
-    try { await api('/demo', {}); await reload(); }
+  const enter = async (as) => {
+    try { await api('/demo', { as }); location.hash = ''; await reload(); }
     catch (err) { setError(err.message); }
   };
   return (
@@ -35,11 +37,12 @@ function Access({ session, reload }) {
         <ol><li>Se toma el pedido</li><li>Se prepara en depósito</li><li>Se entrega</li><li>Se cobra y se rinde</li></ol>
       </div>
       {session.demo ? (
-      <form onSubmit={(e) => { e.preventDefault(); enter(); }}>
+      <form onSubmit={(e) => { e.preventDefault(); enter('admin'); }}>
         <h1>Demostración</h1>
         <p className="muted">Los datos son inventados y lo que cargues se borra cada tanto.</p>
         {error && <p className="error" role="alert">{error}</p>}
         <button>Entrar como administrador</button>
+        <button type="button" className="alt" onClick={() => enter('vendedor')}>Entrar como vendedor</button>
       </form>
       ) : (
       <form onSubmit={send}>
@@ -76,7 +79,8 @@ function NewPassword({ reload, onClose, forced }) {
 }
 
 const PAGES = [
-  ['inicio', 'Inicio', 'pedidos', Home, House, ''], ['pedidos', 'Pedidos', 'pedidos', Orders, ClipboardList, ''],
+  ['inicio', 'Inicio', 'pedidos', (p) => (p.user.own_only ? <SellerHome {...p} /> : <Home {...p} />), House, ''],
+  ['reparto', 'Reparto', 'pedidos', Route, Truck, ''], ['pedidos', 'Pedidos', 'pedidos', Orders, ClipboardList, ''],
   ['clientes', 'Clientes', 'clientes', Clients, Store, ''], ['caja', 'Caja', 'caja', Cash, Wallet, ''],
   ['productos', 'Productos', 'productos', Products, Package, 'Mercadería'], ['stock', 'Stock', 'stock', Stock, Boxes, 'Mercadería'],
   ['estadisticas', 'Estadísticas', 'estadisticas', Stats, ChartColumn, 'Gestión'], ['usuarios', 'Usuarios', 'usuarios', Users, UsersIcon, 'Gestión'],
@@ -106,13 +110,13 @@ function App() {
   const { user, settings } = session;
   if (!user) return <Access session={session} reload={load} />;
   if (user.must_change) return <NewPassword forced reload={load} onClose={async () => { await load(); }} />;
-  const pages = PAGES.filter(([k, , m]) => user.permissions[m] && !(k === 'inicio' && user.own_only));
+  const pages = PAGES.filter(([k, , m]) => user.permissions[m] && (k !== 'reparto' || user.own_only));
   const current = pages.find(([k]) => k === section) || pages[0];
   const View = current?.[3];
   const go = (k) => { location.hash = k; };
-  const link = ([k, label, , , Icon]) => (
+  const link = ([k, name, , , Icon]) => { const label = k === 'caja' && user.own_only ? 'Cobros' : name; return (
     <button key={k} aria-current={k === current[0] ? 'page' : undefined} onClick={() => { go(k); setMenu(false); }}><Icon size={18} />{label}</button>
-  );
+  ); };
   return (
     <div className="shell">
       <header className="top">
@@ -130,7 +134,7 @@ function App() {
           })}
         </nav>
         <div className="me">
-          <div>{user.demo ? 'Datos de ejemplo' : user.name}<small>{user.role}</small></div>
+          <div>{user.name}<small>{user.role}</small></div>
           {!user.demo && <button onClick={() => setPassword(true)}><KeyRound size={16} />Contraseña</button>}
           <button onClick={async () => { await api('/logout', {}); location.hash = ''; location.reload(); }}><LogOut size={16} />Salir</button>
         </div>

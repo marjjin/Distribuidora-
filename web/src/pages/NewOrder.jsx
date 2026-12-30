@@ -7,6 +7,11 @@ const USUAL = '*habituales';
 const read = (key) => { try { return JSON.parse(sessionStorage.getItem(key)) || {}; } catch { return {}; } };
 const write = (key, value) => { try { value ? sessionStorage.setItem(key, JSON.stringify(value)) : sessionStorage.removeItem(key); } catch { /* sin almacenamiento */ } };
 
+export function startOrder(user, client) {
+  const key = `pedido-${user.id}`, draft = read(key);
+  write(key, draft.client === client ? draft : { date: today(), cart: {}, client });
+}
+
 function Stepper({ product, qty, max, onChange }) {
   const set = (v) => onChange(product.id, Math.min(max, Math.max(0, Math.floor(Number(v)) || 0)));
   if (!qty) return <button type="button" className="soft" disabled={max < 1} aria-label={`Agregar ${product.name}`} onClick={() => set(1)}><Plus size={16} />Agregar</button>;
@@ -37,7 +42,7 @@ export default function NewOrder({ user, settings, go }) {
   const key = `pedido-${user.id}`;
   const { data, error: loadError } = useData('/orders/options');
   const [draft, setDraft] = useState(() => ({ client: null, date: today(), cart: {}, ...read(key) }));
-  const [category, setCategory] = useState('');
+  const [category, setCategory] = useState(USUAL);
   const [q, setQ] = useState('');
   const [open, setOpen] = useState('');
   const [error, setError] = useState('');

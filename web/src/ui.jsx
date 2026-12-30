@@ -40,7 +40,12 @@ export function useData(path) {
   return { data, error, load };
 }
 export const money = (cents) => new Intl.NumberFormat('es-AR', { style: 'currency', currency: 'ARS', minimumFractionDigits: cents % 100 ? 2 : 0, maximumFractionDigits: 2 }).format((cents || 0) / 100);
-export const toCents = (v) => Math.round(Number(String(v).replace(',', '.')) * 100);
+// Acepta 1500, 1.500 y 1.500,50.
+export function toCents(v) {
+  let s = String(v).trim();
+  if (s.includes(',') || /^\d{1,3}(\.\d{3})+$/.test(s)) s = s.replaceAll('.', '').replace(',', '.');
+  return Math.round(Number(s) * 100);
+}
 export const fromCents = (c) => (c ? String(c / 100).replace('.', ',') : '');
 export const day = (s) => (s ? (s.length === 10 ? s.split('-').reverse().join('/') : new Date(s).toLocaleDateString('es-AR')) : '');
 export const when = (s) => new Date(s).toLocaleString('es-AR', { dateStyle: 'short', timeStyle: 'short', hour12: false });

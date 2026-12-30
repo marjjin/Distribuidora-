@@ -1,10 +1,10 @@
 import { useState } from 'react';
 import { api, useData, useForm, Page, Table, Modal, Field, money, toCents, fromCents, when } from '../ui.jsx';
 
-function Payment({ clients, methods, onClose }) {
-  const [f, bind] = useForm({ client_id: '', method: methods[0], amount: '' });
+export function Payment({ client, clients, methods, onClose }) {
+  const [f, bind] = useForm({ client_id: client?.id || '', method: methods[0], amount: client?.balance > 0 ? fromCents(client.balance) : '' });
   return (
-    <Modal title="Registrar cobro" submit="Registrar cobro" onClose={onClose} onSubmit={() => api('/payments', { ...f, amount: toCents(f.amount) })}>
+    <Modal title="Registrar cobro" submit="Registrar cobro" done="Cobro registrado" onClose={onClose} onSubmit={() => api('/payments', { ...f, amount: toCents(f.amount) })}>
       <Field label="Cliente" required {...bind('client_id')} options={[['', 'Elegí un cliente'], ...clients.map((c) => [c.id, `${c.name} (debe ${money(c.balance)})`])]} />
       <div className="row"><Field label="Importe" required inputMode="decimal" {...bind('amount')} />
         <Field label="Medio de pago" {...bind('method')} options={methods.map((m) => [m, m])} /></div>
@@ -39,16 +39,16 @@ export default function Cash({ user, settings }) {
   const can = user.permissions.caja === 2;
   const close = () => { setModal(null); load(); };
   return (
-    <Page title="Caja" data={data} error={error} action={<button onClick={() => setModal({ type: 'pay' })}>Registrar cobro</button>}>
+    <Page title={user.own_only ? 'Cobros' : 'Caja'} data={data} error={error} action={<button onClick={() => setModal({ type: 'pay' })}>Registrar cobro</button>}>
       {data && <>
-        <section><h2>Efectivo sin rendir</h2>
+        <section><h2>{user.own_only ? 'Efectivo para rendir' : 'Efectivo sin rendir'}</h2>
           <Table rows={data.pending} empty="No hay efectivo pendiente de rendir." card={(r) => ({ title: r.name, sub: money(r.amount),
             right: can && <button className="soft" onClick={() => setModal({ type: 'settle', row: r })}>Recibir</button> })} cols={[
             { label: 'Usuario', render: (r) => r.name }, { label: 'Importe', num: true, render: (r) => money(r.amount) },
             { label: '', render: (r) => can && <button className="alt" onClick={() => setModal({ type: 'settle', row: r })}>Recibir rendición</button> }]} />
         </section>
         <section><h2>Cobros</h2>
-          <Table rows={data.payments} empty="Todavía no hay cobros." card={(p) => ({ title: p.client, sub: `${p.method}, ${p.user}`, right: <span className="amount">{money(p.amount)}</span>,
+          <Table rows={data.payments} empty="Todavía no hay cobros." card={(p) => ({ title: p.client, sub: `${p.method}, ${user.own_only ? when(p.at) : p.user}`, right: <span className="amount">{money(p.amount)}</span>,
             note: p.voided_by ? <span className="tag bad">Anulado</span> : p.settlement_id ? <span className="tag done">Rendido</span>
               : can ? <button className="link" onClick={() => setModal({ type: 'void', row: p })}>Anular</button> : null })} cols={[
             { label: 'Fecha', render: (p) => when(p.at) }, { label: 'Cliente', render: (p) => p.client }, { label: 'Cobró', render: (p) => p.user },

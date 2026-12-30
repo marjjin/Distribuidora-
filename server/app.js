@@ -44,9 +44,9 @@ app.post('/api/setup', (req, res) => {
   res.json({ ok: true });
 });
 app.post('/api/login', (req, res) => { login(req, res); res.json({ ok: true }); });
-app.post('/api/demo', (_req, res) => {
+app.post('/api/demo', (req, res) => {
   if (!isDemo()) fail('No disponible.', 404);
-  demoEnter(res);
+  demoEnter(res, req.body.as);
   res.json({ ok: true });
 });
 app.post('/api/logout', (req, res) => { logout(req, res); res.json({ ok: true }); });

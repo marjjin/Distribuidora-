@@ -64,6 +64,26 @@ r.get('/dashboard', (req, res) => {
   });
 });
 
+// Resumen personal de quien vende y reparte.
+r.get('/seller', need('pedidos'), (req, res) => {
+  const id = req.user.id, today = localDay();
+  const mine = all("SELECT status,delivery_date,delivered_at FROM orders WHERE deliverer_id=? AND (status IN ('preparado','en_reparto') OR delivered_at>=?)", id, new Date(Date.now() - 2 * 864e5).toISOString());
+  const open = mine.filter((o) => !o.delivered_at);
+  const taken = all("SELECT status,total,created_at FROM orders WHERE seller_id=? AND status NOT IN ('anulado','rechazado') AND created_at>=?", id, new Date(Date.now() - 32 * 864e5).toISOString())
+    .filter((o) => localDay(new Date(o.created_at)).slice(0, 7) === today.slice(0, 7));
+  const debts = req.user.permissions.clientes ? all(`SELECT * FROM (SELECT ${BALANCE} balance FROM clients c WHERE c.seller_id=?) WHERE balance>0`, id) : [];
+  res.json({
+    route: open.filter((o) => o.delivery_date <= today).length,
+    done: mine.filter((o) => o.delivered_at && localDay(new Date(o.delivered_at)) === today).length,
+    late: open.filter((o) => o.delivery_date < today).length,
+    ready: open.filter((o) => o.status === 'preparado').length,
+    pending: get("SELECT COUNT(*) n FROM orders WHERE seller_id=? AND status='pendiente'", id).n,
+    month: taken.reduce((s, o) => s + o.total, 0), orders: taken.length,
+    cash: get(`SELECT COALESCE(SUM(amount),0) n FROM payments WHERE ${PENDING}`, id).n,
+    debtors: debts.length, debt: debts.reduce((s, x) => s + x.balance, 0),
+  });
+});
+
 r.get('/stats', need('estadisticas'), (req, res) => {
   const days = [7, 30, 90, 365].includes(Number(req.query.days)) ? Number(req.query.days) : 30;
   const from = new Date(Date.now() - days * 864e5).toISOString();
