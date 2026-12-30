@@ -93,7 +93,7 @@ function App() {
     const esc = (e) => { if (e.key === 'Escape') setMenu(false); };
     document.body.style.overflow = 'hidden';
     window.addEventListener('keydown', esc);
-    document.querySelector('aside .close')?.focus({ preventScroll: true });
+    document.querySelector('.nav .close')?.focus({ preventScroll: true });
     return () => {
       document.body.style.overflow = '';
       window.removeEventListener('keydown', esc);
@@ -120,7 +120,7 @@ function App() {
         <div className="mark"><i>{settings.business[0]}</i><strong>{settings.business}</strong></div>
         {user.demo && <span className="tag">Demo</span>}
       </header>
-      <aside className={menu ? 'open' : ''}>
+      <aside className={`nav ${menu ? 'open' : ''}`}>
         <div className="brand"><div className="mark"><i>{settings.business[0]}</i><strong>{settings.business}</strong></div>
           <button className="close" aria-label="Cerrar menú" onClick={() => setMenu(false)}><X size={18} /></button></div>
         <nav>

@@ -21,7 +21,7 @@ r.get('/orders/options', need('pedidos', 2), (req, res) => {
   res.json({
     clients: all(`SELECT c.id,c.name,l.percent FROM clients c LEFT JOIN price_lists l ON l.id=c.price_list_id
       WHERE c.approved=1 AND c.active=1 ${own ? 'AND c.seller_id=?' : ''} ORDER BY c.name`, ...(own ? [req.user.id] : [])),
-    products: all(`SELECT p.id,p.name,p.unit,p.price,p.stock-${RESERVED} available FROM products p WHERE p.active=1 ORDER BY p.name`),
+    products: all(`SELECT p.id,p.name,p.category,p.unit,p.price,p.stock-${RESERVED} available FROM products p WHERE p.active=1 ORDER BY p.name`),
     deliverers: own ? [] : all('SELECT id,name FROM users WHERE active=1 ORDER BY name'),
   });
 });

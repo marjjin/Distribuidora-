@@ -1,35 +1,9 @@
 import { useEffect, useState } from 'react';
 import { api, useData, useForm, Page, Modal, Field, Tabs, SearchBox, Add, Sheet, toast, money, dueDay, today } from '../ui.jsx';
+import NewOrder from './NewOrder.jsx';
 
 const LABEL = { pendiente: 'Pendiente', aprobado: 'Aprobado', preparado: 'Preparado', en_reparto: 'En reparto', entregado: 'Entregado', parcial: 'Parcial', rechazado: 'Rechazado', anulado: 'Anulado' };
 const NEXT = { pendiente: ['aprobado', 'Aprobar'], aprobado: ['preparado', 'Marcar preparado'], preparado: ['en_reparto', 'Enviar a reparto'] };
-
-function NewOrder({ onClose }) {
-  const [opts, setOpts] = useState(null);
-  const [f, bind] = useForm({ client_id: '', delivery_date: today() });
-  const [lines, setLines] = useState([{ product_id: '', qty: 1 }]);
-  useEffect(() => { api('/orders/options').then(setOpts); }, []);
-  if (!opts) return null;
-  const client = opts.clients.find((c) => String(c.id) === f.client_id);
-  const price = (l) => Math.round((opts.products.find((p) => String(p.id) === l.product_id)?.price || 0) * (1 + (client?.percent || 0) / 100));
-  const set = (i, k, v) => setLines(lines.map((l, n) => (n === i ? { ...l, [k]: v } : l)));
-  return (
-    <Modal title="Nuevo pedido" submit="Cargar pedido" done="Pedido cargado" onClose={onClose} onSubmit={() => api('/orders', { ...f, items: lines })}>
-      <Field label="Cliente" required {...bind('client_id')} options={[['', 'Elegí un cliente'], ...opts.clients.map((c) => [c.id, c.name])]} />
-      <Field label="Fecha de entrega" type="date" required {...bind('delivery_date')} />
-      {lines.map((l, i) => (
-        <div className="row" key={i}>
-          <div style={{ flex: 3 }}><Field label="Producto" required value={l.product_id} onChange={(v) => set(i, 'product_id', v)}
-            options={[['', 'Elegí un producto'], ...opts.products.map((p) => [p.id, `${p.name} (hay ${p.available})`])]} /></div>
-          <div style={{ minWidth: 80 }}><Field label="Cantidad" type="number" min="1" required value={l.qty} onChange={(v) => set(i, 'qty', v)} /></div>
-          {lines.length > 1 && <button type="button" className="link" style={{ flex: 0, minWidth: 0 }} onClick={() => setLines(lines.filter((_, n) => n !== i))}>Quitar</button>}
-        </div>
-      ))}
-      <button type="button" className="alt" onClick={() => setLines([...lines, { product_id: '', qty: 1 }])}>Agregar producto</button>
-      <p>Total: <b>{money(lines.reduce((s, l) => s + price(l) * (Number(l.qty) || 0), 0))}</b></p>
-    </Modal>
-  );
-}
 
 function Delivery({ order, result, onClose }) {
   const [qty, setQty] = useState(Object.fromEntries(order.items.map((i) => [i.id, i.qty])));
@@ -84,7 +58,11 @@ function Detail({ order: o, users, office, can, next, onNext, onAssign, onResult
   );
 }
 
-export default function Orders({ user, start }) {
+export default function Orders(props) {
+  return props.start === 'nuevo' && props.user.permissions.pedidos === 2 ? <NewOrder {...props} /> : <OrderList {...props} />;
+}
+
+function OrderList({ user, start, go }) {
   const { data, error, load } = useData('/orders');
   const [modal, setModal] = useState(null);
   const [filter, setFilter] = useState(start || 'abiertos');
@@ -111,7 +89,7 @@ export default function Orders({ user, start }) {
   const close = () => { setModal(null); load(); };
   const shown = modal?.type === 'detail' && data?.find((o) => o.id === modal.id);
   return (
-    <Page title="Pedidos" data={data} error={error || failure} action={can && <Add onClick={() => setModal({ type: 'new' })}>Nuevo pedido</Add>}>
+    <Page title="Pedidos" data={data} error={error || failure} action={can && <Add onClick={() => go('pedidos/nuevo')}>Nuevo pedido</Add>}>
       <Tabs value={filter} onChange={setFilter} items={[tab('abiertos', 'Abiertos'), ...(late[2] || filter === 'atrasados' ? [late] : []), tab('pendiente', 'Por aprobar'),
         tab('aprobado', 'Por preparar'), tab('preparado', 'Listos'), tab('en_reparto', 'En reparto'), tab('entregado', 'Entregados'), tab('todos', 'Todos')]} />
       <div className="filters">
@@ -135,7 +113,6 @@ export default function Orders({ user, start }) {
           </li>
         ))}</ul>
       )}
-      {modal?.type === 'new' && <NewOrder onClose={close} />}
       {shown && <Detail order={shown} users={users} office={office} can={can} next={nextOf(shown)} onNext={() => advance(shown)}
         onAssign={(id) => act(`/orders/${shown.id}/assign`, { deliverer_id: id })}
         onResult={(type) => setModal({ type, order: shown })} onClose={() => setModal((m) => (m?.type === 'detail' ? null : m))} />}

@@ -9,7 +9,12 @@ export function seed(password) {
     run('INSERT INTO users(name,username,pass_hash,role_id,must_change) VALUES(?,?,?,?,0)', n, u, hash, r);
   const products = [['Yerba 1 kg x10', 'Almacén', 'caja', 28000, 36500, 42, 10], ['Aceite girasol 900 ml x12', 'Almacén', 'caja', 19500, 24800, 8, 12],
     ['Gaseosa cola 2,25 l x8', 'Bebidas', 'pack', 9800, 13200, 60, 20], ['Agua mineral 1,5 l x6', 'Bebidas', 'pack', 3100, 4600, 75, 20],
-    ['Galletitas surtidas x24', 'Almacén', 'caja', 15200, 19900, 25, 6], ['Lavandina 1 l x12', 'Limpieza', 'caja', 7400, 10500, 30, 5]];
+    ['Galletitas surtidas x24', 'Almacén', 'caja', 15200, 19900, 25, 6], ['Lavandina 1 l x12', 'Limpieza', 'caja', 7400, 10500, 30, 5],
+  ['Arroz largo fino 1 kg x10', 'Almacén', 'caja', 11200, 14900, 34, 8], ['Fideos tirabuzón 500 g x15', 'Almacén', 'caja', 10400, 13800, 40, 8],
+  ['Puré de tomate 520 g x12', 'Almacén', 'caja', 7900, 10600, 28, 6], ['Azúcar 1 kg x10', 'Almacén', 'caja', 8600, 11300, 22, 8],
+  ['Jugo de naranja 1 l x8', 'Bebidas', 'pack', 9200, 12400, 26, 6], ['Soda 1,5 l x6', 'Bebidas', 'pack', 3400, 4900, 48, 12],
+  ['Detergente 750 ml x12', 'Limpieza', 'caja', 12800, 17200, 18, 5], ['Papel higiénico 30 m x48', 'Limpieza', 'pack', 13500, 18300, 21, 6],
+  ['Alfajor simple x40', 'Golosinas', 'caja', 14800, 20500, 19, 5], ['Caramelos masticables 800 g x6', 'Golosinas', 'caja', 11900, 16400, 0, 0]];
   for (const [n, c, u, cost, price, st, min] of products)
     run('INSERT INTO products(name,category,unit,cost,price,stock,min_stock) VALUES(?,?,?,?,?,?,?)', n, c, u, cost * 100, price * 100, st, min);
   run("INSERT INTO stock_moves(product_id,qty,reason,user_id,at) SELECT id,stock,'Stock inicial',1,? FROM products", now());
