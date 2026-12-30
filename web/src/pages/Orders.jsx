@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react';
 import { api, useData, useForm, Page, Modal, Field, Tabs, SearchBox, Add, Sheet, toast, money, dueDay, today } from '../ui.jsx';
-import NewOrder from './NewOrder.jsx';
+import { MessageCircle } from 'lucide-react';
+import NewOrder, { startEdit } from './NewOrder.jsx';
+import { orderText, whatsapp } from '../share.js';
 import { DeliveryForm } from './Delivery.jsx';
 
 const LABEL = { pendiente: 'Pendiente', aprobado: 'Aprobado', preparado: 'Preparado', en_reparto: 'En reparto', entregado: 'Entregado', parcial: 'Parcial', rechazado: 'Rechazado', anulado: 'Anulado' };
@@ -22,7 +24,7 @@ const isLate = (o) => isOpen(o) && o.delivery_date < today();
 const State = ({ o }) => <span className={`tag ${['rechazado', 'anulado'].includes(o.status) ? 'bad' : ['pendiente', 'parcial'].includes(o.status) ? 'warn' : o.status === 'entregado' ? 'done' : ''}`}>{LABEL[o.status]}</span>;
 const Due = ({ o }) => <span className={isLate(o) ? 'late' : ''}>{isOpen(o) ? 'entrega' : 'para'} {dueDay(o.delivery_date)}</span>;
 
-function Detail({ order: o, users, office, can, next, onNext, onAssign, onResult, onClose }) {
+function Detail({ order: o, business, onEdit, users, office, can, next, onNext, onAssign, onResult, onClose }) {
   const closed = ['entregado', 'parcial', 'rechazado'].includes(o.status);
   return (
     <Sheet title={`Pedido #${o.id}`} onClose={onClose}>
@@ -37,8 +39,14 @@ function Detail({ order: o, users, office, can, next, onNext, onAssign, onResult
         <dt>Entrega</dt><dd>{office && isOpen(o) && users.length
           ? <select aria-label="Quién entrega" value={o.deliverer_id} onChange={(e) => onAssign(e.target.value)}>{users.map((u) => <option key={u.id} value={u.id}>{u.name}</option>)}</select>
           : o.deliverer}</dd>
+        {o.discount > 0 && <><dt>Descuento</dt><dd>{o.discount}%, ya incluido</dd></>}
+        {o.comment && <><dt>Nota</dt><dd>{o.comment}</dd></>}
         {o.note && <><dt>Motivo</dt><dd>{o.note}</dd></>}
       </dl>
+      <div className="stop-actions">
+        <a className="btn" href={whatsapp(o.phone, orderText(o, business))} target="_blank" rel="noreferrer"><MessageCircle size={16} />WhatsApp</a>
+        {can && o.status === 'pendiente' && <button className="alt" onClick={onEdit}>Editar pedido</button>}
+      </div>
       {can && isOpen(o) && <div className="actions wide">
         {o.status === 'en_reparto' ? <>
           <button onClick={() => onResult('entrega')}>Registrar entrega</button>
@@ -52,7 +60,7 @@ function Detail({ order: o, users, office, can, next, onNext, onAssign, onResult
 }
 
 export default function Orders(props) {
-  return props.start === 'nuevo' && props.user.permissions.pedidos === 2 ? <NewOrder {...props} /> : <OrderList {...props} />;
+  return ['nuevo', 'editar'].includes(props.start) && props.user.permissions.pedidos === 2 ? <NewOrder {...props} /> : <OrderList {...props} />;
 }
 
 function OrderList({ user, settings, start, go }) {
@@ -106,7 +114,7 @@ function OrderList({ user, settings, start, go }) {
           </li>
         ))}</ul>
       )}
-      {shown && <Detail order={shown} users={users} office={office} can={can} next={nextOf(shown)} onNext={() => advance(shown)}
+      {shown && <Detail order={shown} business={settings.business} onEdit={() => { startEdit(user, shown); go('pedidos/editar'); }} users={users} office={office} can={can} next={nextOf(shown)} onNext={() => advance(shown)}
         onAssign={(id) => act(`/orders/${shown.id}/assign`, { deliverer_id: id })}
         onResult={(type) => setModal({ type, order: shown })} onClose={() => setModal((m) => (m?.type === 'detail' ? null : m))} />}
       {modal?.type === 'anulado' && <Cancel order={modal.order} onClose={close} />}

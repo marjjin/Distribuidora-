@@ -1,18 +1,20 @@
 import { useState } from 'react';
 import { MapPin } from 'lucide-react';
 import { LocationPicker, parsePoint } from './RoutePlan.jsx';
-import { api, useData, useForm, Page, Table, Modal, Field, Check, when } from '../ui.jsx';
+import { api, useData, useForm, Page, Table, Modal, Field, Check, when, toCents, fromCents } from '../ui.jsx';
 
 const NAMES = { pedidos: 'Pedidos', clientes: 'Clientes', productos: 'Productos', stock: 'Stock', caja: 'Caja', estadisticas: 'Estadísticas', usuarios: 'Usuarios', configuracion: 'Configuración', costos: 'Costos y ganancia' };
 
 function UserForm({ target, roles, onClose }) {
-  const [f, bind, setF] = useForm(target.id ? { ...target, password: '' } : { role_id: roles[1]?.id, active: 1 });
+  const [f, bind, setF] = useForm(target.id ? { ...target, password: '', goal: fromCents(target.goal), commission: target.commission || '' } : { role_id: roles[1]?.id, active: 1 });
   return (
     <Modal title={target.id ? `Editar a ${target.username}` : 'Nuevo usuario'} submit="Guardar usuario" onClose={onClose}
-      onSubmit={() => api(target.id ? `/users/${target.id}` : '/users', f, target.id ? 'PUT' : 'POST')}>
+      onSubmit={() => api(target.id ? `/users/${target.id}` : '/users', { ...f, goal: toCents(f.goal || 0), commission: String(f.commission || 0).replace(',', '.') }, target.id ? 'PUT' : 'POST')}>
       <Field label="Nombre" required {...bind('name')} />
       {!target.id && <Field label="Usuario" required autoCapitalize="none" autoComplete="off" {...bind('username')} />}
       <Field label="Rol" {...bind('role_id')} options={roles.map((r) => [r.id, r.name])} />
+      <div className="row"><Field label="Meta de venta mensual" inputMode="decimal" placeholder="Sin meta" {...bind('goal')} />
+        <Field label="Comisión (%)" inputMode="decimal" placeholder="0" {...bind('commission')} /></div>
       <Field label={target.id ? 'Nueva contraseña temporal (opcional)' : 'Contraseña temporal'} type="password" autoComplete="new-password" minLength={8} required={!target.id} {...bind('password')} />
       <p className="muted">La cambia la persona en su primer ingreso.</p>
       {target.id && <Check label="Cuenta activa" checked={f.active} onChange={(v) => setF({ ...f, active: v })} />}
@@ -87,6 +89,7 @@ export function Settings({ user, settings, reload }) {
         <form style={{ display: 'grid', gap: 12 }} onSubmit={run(async () => { await api('/settings', f, 'PUT'); await reload(); }, 'Cambios guardados')}>
           <Field label="Nombre del negocio" required {...bind('business')} />
           <Field label="Medios de pago, separados por coma" required {...bind('payment_methods')} />
+          <Field label="Descuento máximo que puede dar un vendedor (%)" type="number" min="0" max="90" {...bind('max_discount')} />
           {flag('require_approval', 'Los pedidos necesitan aprobación')}
           {flag('new_client_approval', 'Los clientes que carga un vendedor necesitan aprobación')}
           {flag('allow_no_stock', 'Permitir vender sin stock')}

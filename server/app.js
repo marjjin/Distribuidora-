@@ -7,6 +7,7 @@ import admin from './routes/admin.js';
 import catalog from './routes/catalog.js';
 import orders from './routes/orders.js';
 import money from './routes/money.js';
+import sales from './routes/sales.js';
 
 export const app = express();
 app.disable('x-powered-by');
@@ -67,7 +68,7 @@ app.post('/api/password', (req, res) => {
   log(req.user.id, 'Cambió su contraseña');
   res.json({ ok: true });
 });
-app.use('/api', admin, catalog, orders, money);
+app.use('/api', admin, catalog, orders, money, sales);
 app.use('/api', (_req, res) => res.status(404).json({ error: 'No existe.' }));
 
 const dist = resolve('web/dist');

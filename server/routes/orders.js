@@ -11,17 +11,19 @@ r.get('/orders', need('pedidos'), (req, res) => {
   const orders = all(`SELECT o.*, c.name client, c.zone, c.address, c.phone, c.lat, c.lng, ${req.user.permissions.caja ? BALANCE : 'NULL'} balance, s.name seller, d.name deliverer FROM orders o
     JOIN clients c ON c.id=o.client_id JOIN users s ON s.id=o.seller_id JOIN users d ON d.id=o.deliverer_id
     WHERE 1=1 ${mine(req.user)} ORDER BY o.id DESC LIMIT 500`);
-  const items = all(`SELECT i.order_id,i.id,i.qty,i.price,i.delivered_qty,p.name FROM order_items i JOIN products p ON p.id=i.product_id`);
+  const items = all(`SELECT i.order_id,i.product_id,i.id,i.qty,i.price,i.delivered_qty,p.name FROM order_items i JOIN products p ON p.id=i.product_id`);
   for (const o of orders) o.items = items.filter((i) => i.order_id === o.id);
   res.json(orders);
 });
 // Datos mínimos para armar un pedido, sin exponer costos.
 r.get('/orders/options', need('pedidos', 2), (req, res) => {
+  const editing = (req.query.edit && canEdit(req, req.query.edit)?.id) || 0;
   const own = req.user.own_only;
   res.json({
-    clients: all(`SELECT c.id,c.name,l.percent FROM clients c LEFT JOIN price_lists l ON l.id=c.price_list_id
+    clients: all(`SELECT c.id,c.name,c.phone,l.percent FROM clients c LEFT JOIN price_lists l ON l.id=c.price_list_id
       WHERE c.approved=1 AND c.active=1 ${own ? 'AND c.seller_id=?' : ''} ORDER BY c.name`, ...(own ? [req.user.id] : [])),
-    products: all(`SELECT p.id,p.name,p.category,p.unit,p.price,p.stock-${RESERVED} available FROM products p WHERE p.active=1 ORDER BY p.name`),
+    products: all(`SELECT p.id,p.name,p.category,p.unit,p.price,p.stock-${RESERVED}
+      +COALESCE((SELECT SUM(qty) FROM order_items WHERE order_id=? AND product_id=p.id),0) available FROM products p WHERE p.active=1 ORDER BY p.name`, editing),
     deliverers: own ? [] : all('SELECT id,name FROM users WHERE active=1 ORDER BY name'),
   });
 });
@@ -42,32 +44,40 @@ r.get('/orders/usual/:client', need('pedidos', 2), (req, res) => {
     last: rows.filter((x) => x.order_id === rows[0].order_id).map(({ product_id, qty }) => ({ product_id, qty })),
   });
 });
-r.post('/orders', need('pedidos', 2), (req, res) => {
-  const cfg = settings();
-  const date = /^\d{4}-\d{2}-\d{2}$/.test(req.body.delivery_date) ? req.body.delivery_date : localDay();
-  const items = Array.isArray(req.body.items) ? req.body.items : [];
+const canEdit = (req, id) => get(`SELECT * FROM orders o WHERE o.id=? AND o.status='pendiente' ${mine(req.user)}`, Number(id));
+function saveOrder(req, old) {
+  const cfg = settings(), b = req.body;
+  const date = /^\d{4}-\d{2}-\d{2}$/.test(b.delivery_date) ? b.delivery_date : localDay();
+  const items = Array.isArray(b.items) ? b.items : [];
   if (!items.length) fail('Agregá al menos un producto.');
   if (new Set(items.map((i) => Number(i.product_id))).size !== items.length) fail('Hay un producto repetido.');
-  tx(() => {
-    const c = get(`SELECT c.*, l.percent, ${BALANCE} balance FROM clients c LEFT JOIN price_lists l ON l.id=c.price_list_id WHERE c.id=?`, Number(req.body.client_id));
-    if (!c || !c.approved || (req.user.own_only && c.seller_id !== req.user.id)) fail('Elegí un cliente aprobado.');
-    const lines = items.map((i) => {
-      const qty = int(i.qty, 'Cantidad', 1);
-      const p = get(`SELECT p.*, p.stock-${RESERVED} available FROM products p WHERE p.id=? AND p.active=1`, Number(i.product_id)) || fail('Elegí un producto.');
-      if (qty > p.available && cfg.allow_no_stock !== '1') fail(`No alcanza el stock de ${p.name}: quedan ${p.available}.`);
-      return { p, qty, price: Math.round(p.price * (1 + (c.percent || 0) / 100)) };
-    });
-    const total = lines.reduce((s, l) => s + l.qty * l.price, 0);
-    if (c.credit_limit && c.balance + total > c.credit_limit) fail('El pedido supera el límite de crédito del cliente.');
-    const status = cfg.require_approval === '1' ? 'pendiente' : 'aprobado';
-    const id = run('INSERT INTO orders(client_id,seller_id,deliverer_id,status,created_at,delivery_date,total) VALUES(?,?,?,?,?,?,?)',
-      c.id, req.user.id, req.user.id, status, now(), date, total).lastInsertRowid;
-    for (const l of lines)
-      run('INSERT INTO order_items(order_id,product_id,qty,price,cost) VALUES(?,?,?,?,?)', id, l.p.id, l.qty, l.price, l.p.cost);
-    log(req.user.id, `Cargó el pedido #${id}`);
+  const discount = Number(b.discount || 0), limit = req.user.own_only ? Number(cfg.max_discount) : 90;
+  if (!(discount >= 0 && discount <= limit)) fail(`El descuento puede ser de hasta ${limit}%.`);
+  const comment = String(b.comment || '').trim().slice(0, 300);
+  const c = get(`SELECT c.*, l.percent, ${BALANCE} balance FROM clients c LEFT JOIN price_lists l ON l.id=c.price_list_id WHERE c.id=?`, Number(b.client_id));
+  if (!c || !c.approved || (req.user.own_only && c.seller_id !== req.user.id)) fail('Elegí un cliente aprobado.');
+  // Al editar se libera primero lo que el propio pedido tenía reservado.
+  if (old) run('DELETE FROM order_items WHERE order_id=?', old.id);
+  const lines = items.map((i) => {
+    const qty = int(i.qty, 'Cantidad', 1);
+    const p = get(`SELECT p.*, p.stock-${RESERVED} available FROM products p WHERE p.id=? AND p.active=1`, Number(i.product_id)) || fail('Elegí un producto.');
+    if (qty > p.available && cfg.allow_no_stock !== '1') fail(`No alcanza el stock de ${p.name}: quedan ${p.available}.`);
+    return { p, qty, price: Math.round(Math.round(p.price * (1 + (c.percent || 0) / 100)) * (1 - discount / 100)) };
   });
-  res.json({ ok: true });
-});
+  const total = lines.reduce((s, l) => s + l.qty * l.price, 0);
+  if (c.credit_limit && c.balance + total > c.credit_limit) fail('El pedido supera el límite de crédito del cliente.');
+  let id = old?.id;
+  if (old) run('UPDATE orders SET client_id=?,delivery_date=?,total=?,discount=?,comment=? WHERE id=?', c.id, date, total, discount, comment, id);
+  else id = Number(run('INSERT INTO orders(client_id,seller_id,deliverer_id,status,created_at,delivery_date,total,discount,comment) VALUES(?,?,?,?,?,?,?,?,?)',
+    c.id, req.user.id, req.user.id, cfg.require_approval === '1' ? 'pendiente' : 'aprobado', now(), date, total, discount, comment).lastInsertRowid);
+  for (const l of lines) run('INSERT INTO order_items(order_id,product_id,qty,price,cost) VALUES(?,?,?,?,?)', id, l.p.id, l.qty, l.price, l.p.cost);
+  log(req.user.id, `${old ? 'Modificó' : 'Cargó'} el pedido #${id}`);
+  return id;
+}
+r.post('/orders', need('pedidos', 2), (req, res) => res.json({ id: tx(() => saveOrder(req)) }));
+r.put('/orders/:id', need('pedidos', 2), (req, res) => res.json({
+  id: tx(() => saveOrder(req, canEdit(req, req.params.id) || fail('Solo se pueden modificar pedidos pendientes.', 409))),
+}));
 
 const move = (p, qty, reason, user, order) => {
   run('UPDATE products SET stock=stock+? WHERE id=?', qty, p);

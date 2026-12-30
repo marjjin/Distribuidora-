@@ -27,3 +27,8 @@ test('sin servicio de calles estima, con y sin salida', async () => {
   const b = await planRoute({ stops: [at(-60.2), at(-60.1), at(-60.3)], end: at(-60), signal });
   assert.deepEqual(b.order, [2, 0, 1]); assert.equal(b.legs[0], null); assert.equal(b.legs.length, 4);
 });
+test('respeta ir primero y dejar para el final', async () => {
+  const stops = [1, 2, 3, 4].map((id) => ({ id, lat: -32.9, lng: -60 - id / 10 }));
+  const p = await planRoute({ start: { lat: -32.9, lng: -60 }, stops, first: 3, later: [1], signal: new AbortController().signal });
+  assert.equal(p.order[0], 2); assert.equal(p.order.at(-1), 0);
+});

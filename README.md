@@ -30,6 +30,8 @@ El despliegue en Vercel (`api/index.js`) es solo una demostración: usa una base
 
 El mapa usa los mosaicos públicos de OpenStreetMap, pensados para poco uso. La demo consulta además el servidor público de OSRM, que no sirve para producción: ahí hay que definir `ROUTER_URL` con uno propio o contratado, que recibe las coordenadas de las paradas.
 
+El vendedor puede activar su ubicación en Ruta: se usa como punto de salida, se envía al servicio de rutas configurado y no se guarda.
+
 ## Publicarlo
 
 | Variable | Para qué |

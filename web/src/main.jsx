@@ -4,11 +4,12 @@ import '@fontsource/ibm-plex-sans/400.css';
 import '@fontsource/ibm-plex-sans/500.css';
 import '@fontsource/ibm-plex-sans/600.css';
 import './styles.css';
-import { Route as RouteIcon, Truck, House, ClipboardList, Store, Package, Boxes, Wallet, ChartColumn, Users as UsersIcon, Settings as Gear, Menu, X, KeyRound, LogOut } from 'lucide-react';
+import { TrendingUp, Route as RouteIcon, Truck, House, ClipboardList, Store, Package, Boxes, Wallet, ChartColumn, Users as UsersIcon, Settings as Gear, Menu, X, KeyRound, LogOut } from 'lucide-react';
 import { api, useData, useForm, Field, Modal, Toasts } from './ui.jsx';
 import Home from './pages/Home.jsx';
 import SellerHome from './pages/SellerHome.jsx';
 import Route from './pages/Delivery.jsx';
+import Sales from './pages/Sales.jsx';
 import RoutePlan from './pages/RoutePlan.jsx';
 import Orders from './pages/Orders.jsx';
 import { Clients, Products, Stock } from './pages/Catalog.jsx';
@@ -81,7 +82,8 @@ function NewPassword({ reload, onClose, forced }) {
 
 const PAGES = [
   ['inicio', 'Inicio', 'pedidos', (p) => (p.user.own_only ? <SellerHome {...p} /> : <Home {...p} />), House, ''],
-  ['reparto', 'Reparto', 'pedidos', Route, Truck, ''], ['ruta', 'Ruta', 'pedidos', RoutePlan, RouteIcon, ''], ['pedidos', 'Pedidos', 'pedidos', Orders, ClipboardList, ''],
+  ['reparto', 'Reparto', 'pedidos', Route, Truck, ''], ['ruta', 'Ruta', 'pedidos', RoutePlan, RouteIcon, ''],
+  ['ventas', 'Mis ventas', 'pedidos', Sales, TrendingUp, ''], ['pedidos', 'Pedidos', 'pedidos', Orders, ClipboardList, ''],
   ['clientes', 'Clientes', 'clientes', Clients, Store, ''], ['caja', 'Caja', 'caja', Cash, Wallet, ''],
   ['productos', 'Productos', 'productos', Products, Package, 'Mercadería'], ['stock', 'Stock', 'stock', Stock, Boxes, 'Mercadería'],
   ['estadisticas', 'Estadísticas', 'estadisticas', Stats, ChartColumn, 'Gestión'], ['usuarios', 'Usuarios', 'usuarios', Users, UsersIcon, 'Gestión'],
@@ -111,7 +113,7 @@ function App() {
   const { user, settings } = session;
   if (!user) return <Access session={session} reload={load} />;
   if (user.must_change) return <NewPassword forced reload={load} onClose={async () => { await load(); }} />;
-  const pages = PAGES.filter(([k, , m]) => user.permissions[m] && (k !== 'reparto' || user.own_only));
+  const pages = PAGES.filter(([k, , m]) => user.permissions[m] && (!['reparto', 'ventas'].includes(k) || user.own_only));
   const current = pages.find(([k]) => k === section) || pages[0];
   const View = current?.[3];
   const go = (k) => { location.hash = k; };

@@ -22,14 +22,18 @@ export function seed(password) {
   const clients = [['Kiosco La Esquina', 'Centro', 'Rivadavia 450', 2], ['Autoservicio Don Raúl', 'Urquiza', 'Maipú 820', 3],
     ['Almacén Las Lilas', '21 de Septiembre', 'La Rioja 187', 2], ['Despensa El Sol', 'Urquiza', 'San Lorenzo 310', 3],
     ['Maxikiosco Avenida', 'Centro', 'Belgrano 105', 2], ['Almacén Doña Rosa', 'Las Flores', 'Roca 1340', 2],
-    ['Súper Los Hermanos', 'Villa María', 'Av. Falcón 850', 2], ['Kiosco El Paso', 'Oeste', 'Pte. Perón 720', 2], ['Despensa Anita', 'Don Bosco', 'Cavalli 210', 2]];
+    ['Súper Los Hermanos', 'Villa María', 'Av. Falcón 850', 2], ['Kiosco El Paso', 'Oeste', 'Pte. Perón 720', 2], ['Despensa Anita', 'Don Bosco', 'Cavalli 210', 2],
+    ['Kiosco Pipo', 'Centro', 'Italia 540', 2], ['Autoservicio Las Palmas', 'Santuario', 'San Martín 95', 2], ['Almacén El Progreso', '14 de Abril', 'Olleros 630', 2]];
   for (const [n, z, a, s] of clients) run('INSERT INTO clients(name,zone,address,price_list_id,seller_id) VALUES(?,?,?,1,?)', n, z, a, s);
   const places = [[-33.329848, -60.214844], [-33.340051, -60.212053], [-33.352929, -60.219923], [-33.339841, -60.206232], [-33.329869, -60.220197],
-    [-33.345918, -60.21092], [-33.353183, -60.227764], [-33.34597, -60.232044], [-33.345863, -60.204182]];
+    [-33.345918, -60.21092], [-33.353183, -60.227764], [-33.34597, -60.232044], [-33.345863, -60.204182],
+    [-33.33491, -60.209907], [-33.329625, -60.224632], [-33.334854, -60.221862]];
   places.forEach(([lat, lng], i) => run('UPDATE clients SET lat=?,lng=? WHERE id=?', lat, lng, i + 1));
   run("UPDATE settings SET value='-33.335307,-60.227565' WHERE key='depot'");
   const ago = (d) => new Date(Date.now() - d * 864e5);
-  const orders = [[1, 2, 'entregado', 26, [[1, 3], [3, 8], [2, 1]]], [3, 2, 'entregado', 17, [[4, 12], [6, 3], [7, 2]]], [2, 3, 'entregado', 15, [[1, 5], [8, 4]]],
+  const orders = [[10, 2, 'entregado', 28, [[13, 2], [15, 2]]], [10, 2, 'entregado', 19, [[13, 1], [15, 3]]], [10, 2, 'entregado', 11, [[3, 4], [15, 2]]],
+    [11, 2, 'entregado', 37, [[1, 4], [7, 3]]], [11, 2, 'entregado', 23, [[1, 5], [9, 2]]],
+    [1, 2, 'entregado', 26, [[1, 3], [3, 8], [2, 1]]], [3, 2, 'entregado', 17, [[4, 12], [6, 3], [7, 2]]], [2, 3, 'entregado', 15, [[1, 5], [8, 4]]],
     [1, 2, 'entregado', 12, [[1, 4], [3, 10]]], [2, 3, 'entregado', 8, [[1, 6], [5, 3]]], [3, 2, 'entregado', 3, [[4, 15], [6, 4]]],
     [4, 3, 'entregado', 0, [[3, 12], [2, 2]]], [5, 2, 'entregado', 6, [[3, 6], [15, 2]]], [6, 2, 'entregado', 4, [[7, 3], [13, 1]]],
     [1, 2, 'en_reparto', 1, [[2, 3]]], [5, 2, 'en_reparto', 0, [[3, 5], [11, 3]]], [6, 2, 'preparado', 0, [[7, 2], [10, 2]]],
@@ -46,4 +50,6 @@ export function seed(password) {
   }
   for (const [c, u, a] of [[1, 2, 27800000], [3, 2, 11100000]])
     run("INSERT INTO payments(client_id,user_id,amount,method,at) VALUES(?,?,?,'Efectivo',?)", c, u, a, now());
+  for (const c of [10, 11]) run("INSERT INTO payments(client_id,user_id,amount,method,at) SELECT client_id,2,SUM(total),'Transferencia',MAX(delivered_at) FROM orders WHERE client_id=? GROUP BY client_id", c);
+  run('UPDATE users SET goal=250000000, commission=3 WHERE id IN (2,3)');
 }

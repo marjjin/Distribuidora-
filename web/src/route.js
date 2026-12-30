@@ -47,7 +47,7 @@ function improve(m, n, cost) {
 }
 
 const rad = (x) => (x * Math.PI) / 180;
-function meters(a, b) {
+export function meters(a, b) {
   const h = Math.sin(rad(b.lat - a.lat) / 2) ** 2 + Math.cos(rad(a.lat)) * Math.cos(rad(b.lat)) * Math.sin(rad(b.lng - a.lng) / 2) ** 2;
   return 12742000 * Math.asin(Math.sqrt(h));
 }
@@ -63,7 +63,7 @@ async function ask(url, signal) {
 const path = (points) => points.map((p) => `${p.lng.toFixed(6)},${p.lat.toFixed(6)}`).join(';');
 
 // Devuelve el orden, los tramos y el dibujo. `router` es un servidor OSRM; sin él se estima.
-export async function planRoute({ start, end, stops, router, signal }) {
+export async function planRoute({ start, end, stops, first, later = [], router, signal }) {
   const points = [...(start ? [start] : []), ...stops, ...(end ? [end] : [])];
   let times = points.map((a) => points.map((b) => guess(a, b).duration));
   let streets = false;
@@ -77,6 +77,12 @@ export async function planRoute({ start, end, stops, router, signal }) {
   const full = start ? times : [Array(points.length + 1).fill(0), ...times.map((r) => [0, ...r])];
   const n = stops.length + 1;
   const m = full.slice(0, n).map((r) => r.slice(0, n));
+  // Preferencias a mano: un tramo que no las respeta cuesta tanto que nunca conviene.
+  const NO = 1e7, isLater = (i) => i > 0 && later.includes(stops[i - 1].id);
+  const f = first == null ? 0 : stops.findIndex((s) => s.id === first) + 1;
+  m.forEach((row, i) => row.forEach((_, j) => {
+    if (j && ((f && i === 0 && j !== f) || (isLater(i) && !isLater(j)))) row[j] += NO;
+  }));
   const order = bestOrder(m, end && full.slice(0, n).map((r) => r[n])).map((i) => i - 1);
   const sequence = [...(start ? [start] : []), ...order.map((i) => stops[i]), ...(end ? [end] : [])];
   let legs = sequence.slice(1).map((p, i) => guess(sequence[i], p));

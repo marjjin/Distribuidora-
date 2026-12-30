@@ -40,9 +40,17 @@ CREATE TABLE IF NOT EXISTS payments(id INTEGER PRIMARY KEY, client_id INTEGER NO
 CREATE TABLE IF NOT EXISTS activity(id INTEGER PRIMARY KEY, user_id INTEGER, action TEXT NOT NULL, at TEXT NOT NULL);
 `);
 
-// Bases creadas antes de sumar el mapa.
-const cols = db.prepare('PRAGMA table_info(clients)').all().map((c) => c.name);
-for (const c of ['lat', 'lng']) if (!cols.includes(c)) db.exec(`ALTER TABLE clients ADD COLUMN ${c} REAL`);
+// Columnas agregadas después de la primera versión.
+const addColumn = (table, name, type) => {
+  if (!db.prepare(`PRAGMA table_info(${table})`).all().some((c) => c.name === name)) db.exec(`ALTER TABLE ${table} ADD COLUMN ${name} ${type}`);
+};
+addColumn('clients', 'lat', 'REAL');
+addColumn('clients', 'lng', 'REAL');
+addColumn('users', 'goal', 'INTEGER NOT NULL DEFAULT 0');
+addColumn('users', 'commission', 'REAL NOT NULL DEFAULT 0');
+addColumn('orders', 'discount', 'REAL NOT NULL DEFAULT 0');
+addColumn('orders', 'comment', "TEXT NOT NULL DEFAULT ''");
+db.exec('CREATE TABLE IF NOT EXISTS visits(id INTEGER PRIMARY KEY, client_id INTEGER NOT NULL REFERENCES clients(id), user_id INTEGER NOT NULL REFERENCES users(id), reason TEXT NOT NULL, at TEXT NOT NULL)');
 
 export const all = (sql, ...p) => db.prepare(sql).all(...p);
 export const get = (sql, ...p) => db.prepare(sql).get(...p);
@@ -67,6 +75,6 @@ if (!get('SELECT 1 FROM roles')) {
   run('INSERT INTO price_lists(name,percent) VALUES(?,0)', 'General');
 }
 const defaults = { business: 'Distribuidora', require_approval: '1', allow_no_stock: '0', new_client_approval: '1',
-  payment_methods: 'Efectivo,Transferencia,Cheque', depot: '' };
+  payment_methods: 'Efectivo,Transferencia,Cheque', depot: '', max_discount: '10' };
 for (const [k, v] of Object.entries(defaults)) run('INSERT OR IGNORE INTO settings VALUES(?,?)', k, v);
 export const settings = () => Object.fromEntries(all('SELECT * FROM settings').map((r) => [r.key, r.value]));

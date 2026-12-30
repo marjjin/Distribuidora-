@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
-import { ArrowLeft, ChevronRight, Minus, Plus, RotateCcw, Store, X } from 'lucide-react';
+import { ArrowLeft, Check, MessageCircle, ChevronRight, Minus, Plus, RotateCcw, Store, X } from 'lucide-react';
+import { orderText, whatsapp } from '../share.js';
 import { api, useData, SearchBox, Tabs, Sheet, Field, toast, money, today } from '../ui.jsx';
 
 const LOW = 10; // a partir de acá se avisa cuánto queda
@@ -10,6 +11,10 @@ const write = (key, value) => { try { value ? sessionStorage.setItem(key, JSON.s
 export function startOrder(user, client) {
   const key = `pedido-${user.id}`, draft = read(key);
   write(key, draft.client === client ? draft : { date: today(), cart: {}, client });
+}
+
+export function startEdit(user, o) {
+  write(`edicion-${user.id}`, { edit: o.id, client: o.client_id, date: o.delivery_date, discount: o.discount, comment: o.comment, cart: Object.fromEntries(o.items.map((i) => [i.product_id, i.qty])) });
 }
 
 function Stepper({ product, qty, max, onChange }) {
@@ -38,17 +43,20 @@ function ClientPicker({ clients, onPick, onClose }) {
   );
 }
 
-export default function NewOrder({ user, settings, go }) {
-  const key = `pedido-${user.id}`;
-  const { data, error: loadError } = useData('/orders/options');
-  const [draft, setDraft] = useState(() => ({ client: null, date: today(), cart: {}, ...read(key) }));
+export default function NewOrder({ user, settings, start, go }) {
+  const editing = start === 'editar';
+  const key = `${editing ? 'edicion' : 'pedido'}-${user.id}`;
+  const [draft, setDraft] = useState(() => ({ client: null, date: today(), cart: {}, discount: 0, comment: '', ...read(key) }));
+  const { data, error: loadError } = useData(`/orders/options${editing ? `?edit=${draft.edit}` : ''}`);
+  const [saved, setSaved] = useState(null);
+  useEffect(() => { if (editing && !draft.edit) go('pedidos'); }, []);
   const [category, setCategory] = useState(USUAL);
   const [q, setQ] = useState('');
   const [open, setOpen] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [history, setHistory] = useState(null);
-  useEffect(() => { write(key, draft); }, [key, draft]);
+  useEffect(() => { if (!saved) write(key, draft); }, [key, draft, saved]);
   useEffect(() => {
     setHistory(null);
     if (!draft.client) return;
@@ -64,7 +72,13 @@ export default function NewOrder({ user, settings, go }) {
   const price = (p) => Math.round(p.price * (1 + (client?.percent || 0) / 100));
   const setQty = (id, n) => { setError(''); setDraft((d) => { const cart = { ...d.cart }; if (n) cart[id] = n; else delete cart[id]; return { ...d, cart }; }); };
   const lines = products.filter((p) => draft.cart[p.id]).map((p) => ({ p, qty: draft.cart[p.id], total: draft.cart[p.id] * price(p) }));
-  const total = lines.reduce((s, l) => s + l.total, 0);
+  // El descuento se aplica al precio de cada producto, igual que en el servidor.
+  const discount = Number(draft.discount) || 0, limit = user.own_only ? Number(settings.max_discount) : 90;
+  const net = (p) => Math.round(price(p) * (1 - discount / 100));
+  const gross = lines.reduce((s, l) => s + l.total, 0);
+  const total = lines.reduce((s, l) => s + l.qty * net(l.p), 0);
+  const steps = [0, 5, 10, 15, 20].filter((x) => x <= limit);
+  if (!steps.includes(discount)) steps.push(discount);
 
   const categories = useMemo(() => [...new Set(products.map((p) => p.category || 'Otros'))].sort((a, b) => a.localeCompare(b, 'es')), [data]);
   const clean = (s) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
@@ -92,14 +106,25 @@ export default function NewOrder({ user, settings, go }) {
     if (!client) { setOpen('client'); return; }
     setBusy(true); setError('');
     try {
-      await api('/orders', { client_id: client.id, delivery_date: draft.date, items: lines.map((l) => ({ product_id: l.p.id, qty: l.qty })) });
-      write(key, null);
-      toast(settings.require_approval === '1' ? 'Pedido cargado, espera aprobación' : 'Pedido cargado');
-      go('pedidos');
+      const { id } = await api(editing ? `/orders/${draft.edit}` : '/orders', { client_id: client.id, delivery_date: draft.date, discount, comment: draft.comment,
+        items: lines.map((l) => ({ product_id: l.p.id, qty: l.qty })) }, editing ? 'PUT' : 'POST');
+      setSaved({ id, client: client.name, phone: client.phone, delivery_date: draft.date, discount, comment: draft.comment, total, items: lines.map((l) => ({ name: l.p.name, qty: l.qty, price: net(l.p) })) });
+      write(key, null); setOpen(''); window.scrollTo(0, 0);
     } catch (e) { setError(e.message); setBusy(false); }
   }
 
   if (!data) return <p className="muted">{loadError || 'Cargando…'}</p>;
+  if (saved) return (
+    <div className="saved">
+      <span className="ok"><Check size={26} /></span>
+      <h1>Pedido #{saved.id} {editing ? 'modificado' : 'cargado'}</h1>
+      <p>{saved.client}, <b>{money(saved.total)}</b></p>
+      {settings.require_approval === '1' && <p className="muted">Queda pendiente hasta que administración lo apruebe.</p>}
+      <a className="btn main-btn" href={whatsapp(saved.phone, orderText(saved, settings.business))} target="_blank" rel="noreferrer"><MessageCircle size={18} />Enviar resumen por WhatsApp</a>
+      {!editing && <button type="button" className="alt" onClick={() => { setSaved(null); setBusy(false); setDraft({ client: null, date: today(), cart: {}, discount: 0, comment: '' }); }}>Tomar otro pedido</button>}
+      <button type="button" className="link" onClick={() => go('pedidos')}>Ver pedidos</button>
+    </div>
+  );
   const clientButton = (
     <button type="button" className={`client ${client ? '' : 'unset'}`} onClick={() => setOpen('client')}>
       <Store size={18} /><span>{client ? client.name : 'Elegir cliente'}</span><small>{client ? 'Cambiar' : ''}</small>
@@ -118,9 +143,12 @@ export default function NewOrder({ user, settings, go }) {
         ))}</ul>
       )}
       <Field label="Fecha de entrega" type="date" min={today()} value={draft.date} onChange={(v) => setDraft({ ...draft, date: v || today() })} />
+      {limit > 0 && <Field label="Descuento" value={discount} onChange={(v) => setDraft({ ...draft, discount: Number(v) })} options={steps.map((x) => [x, x ? `${x}%` : 'Sin descuento'])} />}
+      <Field label="Nota para la entrega (opcional)" maxLength={300} placeholder="Por ejemplo: entregar por la tarde" value={draft.comment} onChange={(v) => setDraft({ ...draft, comment: v })} />
+      {total !== gross && <div className="grand small"><span>Descuento {discount}%</span><span>−{money(gross - total)}</span></div>}
       <div className="grand"><span>Total</span><b>{money(total)}</b></div>
       {error && <p className="error" role="alert">{error}</p>}
-      <button type="button" disabled={busy || !lines.length} onClick={confirm}>{client || !lines.length ? 'Confirmar pedido' : 'Elegir cliente'}</button>
+      <button type="button" disabled={busy || !lines.length} onClick={confirm}>{client || !lines.length ? (editing ? 'Guardar cambios' : 'Confirmar pedido') : 'Elegir cliente'}</button>
       {lines.length > 0 && <button type="button" className="link" onClick={() => { setDraft({ ...draft, cart: {} }); setOpen(''); }}>Vaciar pedido</button>}
     </div>
   );
@@ -129,7 +157,7 @@ export default function NewOrder({ user, settings, go }) {
     <div className="builder">
       <div className="catalog">
         <div className="head"><div className="back">
-          <button type="button" className="icon" aria-label="Volver a pedidos" onClick={() => go('pedidos')}><ArrowLeft size={20} /></button><h1>Nuevo pedido</h1>
+          <button type="button" className="icon" aria-label="Volver a pedidos" onClick={() => go('pedidos')}><ArrowLeft size={20} /></button><h1>{editing ? `Editar pedido #${draft.edit}` : 'Nuevo pedido'}</h1>
         </div></div>
         {clientButton}
         <div className="pinned">

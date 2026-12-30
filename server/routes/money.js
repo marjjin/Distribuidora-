@@ -3,6 +3,7 @@ import { all, get, run, tx, now, settings, localDay } from '../db.js';
 import { need, fail, log } from '../auth.js';
 import { int, text } from '../util.js';
 import { BALANCE, RESERVED } from './catalog.js';
+import { visitList } from './sales.js';
 
 const r = Router();
 const PENDING = `user_id=? AND method='Efectivo' AND voided_by IS NULL AND settlement_id IS NULL`;
@@ -80,6 +81,8 @@ r.get('/seller', need('pedidos'), (req, res) => {
     pending: get("SELECT COUNT(*) n FROM orders WHERE seller_id=? AND status='pendiente'", id).n,
     month: taken.reduce((s, o) => s + o.total, 0), orders: taken.length,
     cash: get(`SELECT COALESCE(SUM(amount),0) n FROM payments WHERE ${PENDING}`, id).n,
+    goal: get('SELECT goal FROM users WHERE id=?', id).goal,
+    visits: req.user.permissions.clientes ? visitList(id).length : 0,
     debtors: debts.length, debt: debts.reduce((s, x) => s + x.balance, 0),
   });
 });

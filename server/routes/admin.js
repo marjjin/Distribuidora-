@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import { all, get, run, tx, MODULES } from '../db.js';
 import { need, fail, checkPassword, log } from '../auth.js';
-import { text, point } from '../util.js';
+import { int, text, point } from '../util.js';
 
 const r = Router();
 const roleRow = (id) => get('SELECT * FROM roles WHERE id=?', Number(id)) || fail('Rol inexistente.', 404);
@@ -13,15 +13,20 @@ function within(user, permissions, ownOnly) {
 const canGrant = (req, role) => within(req.user, JSON.parse(role.permissions), role.own_only) || fail('No podés asignar un rol con más permisos que el tuyo.', 403);
 
 r.get('/users', need('usuarios'), (_req, res) => res.json({
-  users: all('SELECT u.id,u.name,u.username,u.active,u.role_id,r.name role FROM users u JOIN roles r ON r.id=u.role_id ORDER BY u.active DESC,u.name'),
+  users: all('SELECT u.id,u.name,u.username,u.active,u.role_id,u.goal,u.commission,r.name role FROM users u JOIN roles r ON r.id=u.role_id ORDER BY u.active DESC,u.name'),
   roles: all('SELECT * FROM roles ORDER BY id').map((x) => ({ ...x, permissions: JSON.parse(x.permissions) })),
   modules: MODULES,
   activity: all('SELECT a.id,a.action,a.at,u.name FROM activity a LEFT JOIN users u ON u.id=a.user_id ORDER BY a.id DESC LIMIT 50'),
 }));
+const target = (b) => {
+  const commission = Number(b.commission || 0);
+  if (!(commission >= 0 && commission <= 100)) fail('La comisión va de 0 a 100.');
+  return [int(b.goal || 0, 'Meta mensual'), commission];
+};
 r.post('/users', need('usuarios', 2), (req, res) => {
   const role = roleRow(req.body.role_id); canGrant(req, role);
   const username = text(req.body.username, 'Usuario');
-  run('INSERT INTO users(name,username,pass_hash,role_id) VALUES(?,?,?,?)', text(req.body.name, 'Nombre'), username, checkPassword(req.body.password), role.id);
+  run('INSERT INTO users(name,username,pass_hash,role_id,goal,commission) VALUES(?,?,?,?,?,?)', text(req.body.name, 'Nombre'), username, checkPassword(req.body.password), role.id, ...target(req.body));
   log(req.user.id, `Creó el usuario ${username}`);
   res.json({ ok: true });
 });
@@ -32,9 +37,10 @@ r.put('/users/:id', need('usuarios', 2), (req, res) => {
   const active = req.body.active ? 1 : 0;
   if (u.role_id === 1 && u.active && (!active || role.id !== 1) && get('SELECT COUNT(*) n FROM users WHERE role_id=1 AND active=1').n === 1)
     fail('Tiene que quedar al menos un administrador activo.');
+  const aims = target(req.body);
   const hash = req.body.password ? checkPassword(req.body.password) : null;
   tx(() => {
-    run('UPDATE users SET name=?,role_id=?,active=? WHERE id=?', text(req.body.name, 'Nombre'), role.id, active, u.id);
+    run('UPDATE users SET name=?,role_id=?,active=?,goal=?,commission=? WHERE id=?', text(req.body.name, 'Nombre'), role.id, active, ...aims, u.id);
     if (hash) run('UPDATE users SET pass_hash=?,must_change=1 WHERE id=?', hash, u.id);
     if (hash || !active) run('DELETE FROM sessions WHERE user_id=?', u.id);
   });
@@ -69,7 +75,10 @@ r.post('/settings/depot', need('configuracion', 2), (req, res) => {
 });
 r.put('/settings', need('configuracion', 2), (req, res) => {
   const b = req.body;
+  const max = Number(b.max_discount || 0);
+  if (!(max >= 0 && max <= 90)) fail('El descuento máximo va de 0 a 90.');
   const values = {
+    max_discount: String(max),
     business: text(b.business, 'Nombre del negocio'),
     require_approval: b.require_approval === '1' ? '1' : '0',
     allow_no_stock: b.allow_no_stock === '1' ? '1' : '0',
