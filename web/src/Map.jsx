@@ -10,7 +10,7 @@ export default function MapView({ markers = [], line, streets = true, onPick, on
   on.current = { onPick, onSelect };
   const points = [...markers.map((k) => [k.lat, k.lng]), ...(line || [])];
   useEffect(() => {
-    const m = L.map(box.current, { scrollWheelZoom: !!onPick, zoomControl: false }).setView(center || [-34.6, -58.45], center ? 14 : 5);
+    const m = L.map(box.current, { scrollWheelZoom: !!onPick, zoomControl: false, zoomAnimation: !onPick }).setView(center || [-34.6, -58.45], center ? 14 : 5);
     L.control.zoom({ position: 'topleft', zoomInTitle: 'Acercar', zoomOutTitle: 'Alejar' }).addTo(m);
     L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>' }).addTo(m);
     m.attributionControl.setPrefix(false).setPosition('topright');
@@ -19,7 +19,7 @@ export default function MapView({ markers = [], line, streets = true, onPick, on
     map.current = m;
     const watch = new ResizeObserver(() => m.invalidateSize());
     watch.observe(box.current);
-    return () => { watch.disconnect(); m.remove(); map.current = null; };
+    return () => { watch.disconnect(); m.stop(); m.remove(); map.current = null; };
   }, []);
   useEffect(() => {
     layer.current.clearLayers();

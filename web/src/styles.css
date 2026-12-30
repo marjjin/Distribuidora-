@@ -235,3 +235,6 @@ dl{display:grid;grid-template-columns:80px 1fr;gap:8px 12px;align-items:center;m
  .planner .day.three{grid-template-columns:repeat(3,auto)}.planner .day.three div:nth-child(3){grid-column:auto;border-top:0;border-left:1px solid var(--line)}.planner .day b{font-size:17px}}
 @media(max-width:760px){.grid4{grid-template-columns:1fr 1fr}.grid4 b{font-size:19px}.map-frame{margin-inline:-16px}.planner .map{border-radius:0;border-inline:0}.current{margin-inline:-16px;border-inline:0;border-radius:0}}
 .stop>.tag{align-self:flex-start}
+.departure{display:grid;gap:12px;margin-bottom:14px}.departure p{margin:0}.departure .choice button{padding-inline:4px}
+@media(min-width:1121px){.planner .map{height:max(280px,calc(100vh - 520px))}}
+@media(max-width:1120px){.planner .map{height:min(300px,35dvh)}}
