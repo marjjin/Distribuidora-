@@ -41,6 +41,10 @@ test('circuito completo y permisos', async () => {
   assert.equal((await seller('/orders', order)).status, 400, 'cliente sin aprobar');
   await ok(admin('/clients/1', { name: 'Kiosco', approved: true, price_list_id: 1 }, 'PUT'));
   await ok(seller('/orders', order));
+  assert.deepEqual((await ok(seller('/orders/usual/1'))).last, [{ product_id: 1, qty: 4 }]);
+  await ok(admin('/clients', { name: 'Otro kiosco', approved: true }));
+  assert.equal((await seller('/orders/usual/2')).status, 404, 'cliente de otro');
+  assert.deepEqual((await ok(admin('/orders/usual/2'))), { usual: [], last: [] });
   assert.equal((await seller('/orders', { ...order, items: [{ product_id: 1, qty: 7 }] })).status, 400, 'respeta la reserva');
   assert.equal((await seller('/orders/1/status', { status: 'aprobado' })).status, 403);
   const [line] = await ok(admin('/stock'));

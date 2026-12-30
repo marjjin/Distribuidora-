@@ -25,6 +25,23 @@ r.get('/orders/options', need('pedidos', 2), (req, res) => {
     deliverers: own ? [] : all('SELECT id,name FROM users WHERE active=1 ORDER BY name'),
   });
 });
+// Lo que el cliente suele llevar, según sus últimos 10 pedidos.
+r.get('/orders/usual/:client', need('pedidos', 2), (req, res) => {
+  const c = get('SELECT id,seller_id FROM clients WHERE id=?', Number(req.params.client));
+  if (!c || (req.user.own_only && c.seller_id !== req.user.id)) fail('Cliente inexistente.', 404);
+  const rows = all(`SELECT i.order_id,i.product_id,i.qty FROM order_items i WHERE i.order_id IN
+    (SELECT id FROM orders WHERE client_id=? AND status NOT IN ('anulado','rechazado') ORDER BY id DESC LIMIT 10)
+    ORDER BY i.order_id DESC, i.id`, c.id);
+  const usual = new Map();
+  for (const x of rows) {
+    const u = usual.get(x.product_id) || { product_id: x.product_id, qty: x.qty, times: 0 };
+    u.times += 1; usual.set(x.product_id, u);
+  }
+  res.json({
+    usual: [...usual.values()].sort((a, b) => b.times - a.times),
+    last: rows.filter((x) => x.order_id === rows[0].order_id).map(({ product_id, qty }) => ({ product_id, qty })),
+  });
+});
 r.post('/orders', need('pedidos', 2), (req, res) => {
   const cfg = settings();
   const date = /^\d{4}-\d{2}-\d{2}$/.test(req.body.delivery_date) ? req.body.delivery_date : localDay();

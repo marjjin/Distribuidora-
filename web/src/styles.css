@@ -178,3 +178,5 @@ dl{display:grid;grid-template-columns:80px 1fr;gap:8px 12px;align-items:center;m
  .stepper{width:132px}.stepper button{width:42px;min-height:40px}.stepper input{min-height:40px}
 }
 .cart li .icon{justify-self:end;margin-right:-8px}
+.group{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:10px}.group h2{margin:0}
+@media(max-width:1120px){body:has(.checkout) .toast{bottom:calc(84px + env(safe-area-inset-bottom))}}

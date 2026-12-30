@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useState } from 'react';
-import { ArrowLeft, ChevronRight, Minus, Plus, Store, X } from 'lucide-react';
+import { ArrowLeft, ChevronRight, Minus, Plus, RotateCcw, Store, X } from 'lucide-react';
 import { api, useData, SearchBox, Tabs, Sheet, Field, toast, money, today } from '../ui.jsx';
 
 const LOW = 10; // a partir de acá se avisa cuánto queda
+const USUAL = '*habituales';
 const read = (key) => { try { return JSON.parse(sessionStorage.getItem(key)) || {}; } catch { return {}; } };
 const write = (key, value) => { try { value ? sessionStorage.setItem(key, JSON.stringify(value)) : sessionStorage.removeItem(key); } catch { /* sin almacenamiento */ } };
 
@@ -41,7 +42,15 @@ export default function NewOrder({ user, settings, go }) {
   const [open, setOpen] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  const [history, setHistory] = useState(null);
   useEffect(() => { write(key, draft); }, [key, draft]);
+  useEffect(() => {
+    setHistory(null);
+    if (!draft.client) return;
+    let live = true;
+    api(`/orders/usual/${draft.client}`).then((h) => { if (live) setHistory(h); }, () => {});
+    return () => { live = false; };
+  }, [draft.client]);
 
   const products = data?.products || [];
   const client = data?.clients.find((c) => c.id === draft.client);
@@ -54,8 +63,25 @@ export default function NewOrder({ user, settings, go }) {
 
   const categories = useMemo(() => [...new Set(products.map((p) => p.category || 'Otros'))].sort((a, b) => a.localeCompare(b, 'es')), [data]);
   const clean = (s) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
-  const visible = products.filter((p) => (!category || q || (p.category || 'Otros') === category) && clean(`${p.name} ${p.category}`).includes(clean(q)));
-  const groups = categories.map((c) => [c, visible.filter((p) => (p.category || 'Otros') === c)]).filter(([, rows]) => rows.length);
+  const usual = client && history ? history.usual.map((u) => ({ ...u, p: products.find((p) => p.id === u.product_id) })).filter((u) => u.p) : [];
+  const usualQty = Object.fromEntries(usual.map((u) => [u.p.id, u.qty]));
+  const tab = category === USUAL && !usual.length ? '' : category;
+  const onUsual = tab === USUAL && !q;
+  const visible = products.filter((p) => (!tab || q || (p.category || 'Otros') === tab) && clean(`${p.name} ${p.category}`).includes(clean(q)));
+  const groups = onUsual ? [['Lo que suele llevar', usual.map((u) => u.p)]] : categories.map((c) => [c, visible.filter((p) => (p.category || 'Otros') === c)]).filter(([, rows]) => rows.length);
+
+  function repeat() {
+    const cart = { ...draft.cart };
+    let missing = 0;
+    for (const { product_id, qty } of history.last) {
+      const p = products.find((x) => x.id === product_id);
+      const n = p ? Math.min(qty, max(p)) : 0;
+      if (n < qty) missing += 1;
+      if (n) cart[product_id] = Math.max(n, cart[product_id] || 0);
+    }
+    setDraft({ ...draft, cart });
+    toast(missing ? `Último pedido agregado, ${missing === 1 ? 'un producto no tiene' : `${missing} productos no tienen`} stock suficiente` : 'Último pedido agregado');
+  }
 
   async function confirm() {
     if (!client) { setOpen('client'); return; }
@@ -103,16 +129,17 @@ export default function NewOrder({ user, settings, go }) {
         {clientButton}
         <div className="pinned">
           <SearchBox label="Buscar en el catálogo" value={q} onChange={setQ} />
-          <Tabs value={q ? '' : category} onChange={(c) => { setCategory(c); setQ(''); window.scrollTo(0, Math.min(window.scrollY, 120)); }} items={[['', 'Todo'], ...categories.map((c) => [c, c])]} />
+          <Tabs value={q ? '' : tab} onChange={(c) => { setCategory(c); setQ(''); window.scrollTo(0, Math.min(window.scrollY, 120)); }} items={[...(usual.length ? [[USUAL, 'Habituales']] : []), ['', 'Todo'], ...categories.map((c) => [c, c])]} />
         </div>
         {groups.map(([name, rows]) => (
-          <section key={name}><h2>{name}</h2>
+          <section key={name}>
+            <div className="group"><h2>{name}</h2>{onUsual && <button type="button" className="alt" onClick={repeat}><RotateCcw size={16} />Repetir último pedido</button>}</div>
             <ul className="goods">{rows.map((p) => {
               const qty = draft.cart[p.id] || 0;
               return (
                 <li key={p.id} className={qty ? 'on' : ''}>
                   <div className="name"><b>{p.name}</b><span className="muted">Por {p.unit}
-                    {!free && p.available < 1 ? <em>, sin stock</em> : !free && p.available <= LOW ? <em>, quedan {p.available}</em> : ''}</span></div>
+                    {!free && p.available < 1 ? <em>, sin stock</em> : !free && p.available <= LOW ? <em>, quedan {p.available}</em> : ''}{onUsual && `, la última vez ${usualQty[p.id]}`}</span></div>
                   <span className="price">{money(price(p))}</span>
                   <Stepper product={p} qty={qty} max={max(p)} onChange={setQty} />
                 </li>
@@ -127,7 +154,7 @@ export default function NewOrder({ user, settings, go }) {
         <span>Ver pedido ({lines.length} {lines.length === 1 ? 'producto' : 'productos'})</span><b>{money(total)}</b></button></div>}
       {open === 'cart' && <Sheet title={client?.name || 'Pedido'} onClose={() => setOpen((o) => (o === 'cart' ? '' : o))}>{cart}</Sheet>}
       {open === 'client' && <ClientPicker clients={data.clients} onClose={() => setOpen((o) => (o === 'client' ? '' : o))}
-        onPick={(id) => { setDraft({ ...draft, client: id }); setError(''); setOpen(''); }} />}
+        onPick={(id) => { setDraft({ ...draft, client: id }); setCategory(USUAL); setQ(''); setError(''); setOpen(''); }} />}
     </div>
   );
 }
