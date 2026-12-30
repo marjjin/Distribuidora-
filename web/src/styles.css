@@ -194,3 +194,15 @@ dl{display:grid;grid-template-columns:80px 1fr;gap:8px 12px;align-items:center;m
 .choice button:hover{background:var(--bg)}.choice button[aria-pressed=true]{background:var(--brand-soft);color:var(--brand);font-weight:600}.choice button:focus-visible{outline-offset:-2px}
 @media(max-width:760px){.btn{min-height:42px}.actions{flex-wrap:wrap}}
 @media(min-width:761px){.cta{width:auto;min-width:240px}}
+
+/* Ruta */
+.map{height:360px;border:1px solid var(--line);border-radius:8px;isolation:isolate;background:#e9eeec;font:inherit}
+.pin{display:grid;place-items:center;width:30px;height:30px;border-radius:50%;background:var(--surface);color:var(--brand);border:2px solid var(--brand);font-weight:600;font-size:14px;line-height:1}
+.pin.next,.steps .next>.pin{background:var(--brand);color:#fff}.pin.start{background:var(--ink);border-color:var(--ink);color:#fff;border-radius:7px;font-size:12.5px}
+.planner{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(330px,1fr);gap:24px;align-items:start}.planner .chart{position:sticky;top:24px}.planner .map{height:min(560px,62vh)}
+.planner .day{margin:12px 0 0}.planner .day b{font-size:20px}
+.steps{margin:0;padding:0;list-style:none}.steps li{display:grid;grid-template-columns:30px minmax(0,1fr);gap:12px}.steps li.next{background:#f3f8f7}
+.route-options{display:flex;align-items:center;gap:8px 16px;flex-wrap:wrap;margin-bottom:14px}.route-list section{margin-top:24px}
+.sheet .map{height:min(320px,42dvh)}
+@media(max-width:1120px){.planner{display:block}.planner .chart{position:static;margin-bottom:16px}.planner .map{height:min(340px,42dvh)}
+ .planner .day.three{grid-template-columns:auto 1fr 1fr}.planner .day.three div:nth-child(3){grid-column:auto;border-top:0;border-left:1px solid var(--line)}.planner .day b{font-size:18px}}

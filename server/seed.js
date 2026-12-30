@@ -20,13 +20,19 @@ export function seed(password) {
   run("INSERT INTO stock_moves(product_id,qty,reason,user_id,at) SELECT id,stock,'Stock inicial',1,? FROM products", now());
   const clients = [['Kiosco La Esquina', 'Centro', 'San Martín 450', 2], ['Autoservicio Don Raúl', 'Norte', 'Belgrano 1220', 3],
     ['Almacén Las Lilas', 'Sur', 'Mitre 87', 2], ['Despensa El Sol', 'Centro', 'Urquiza 310', 3],
-    ['Maxikiosco Avenida', 'Centro', 'Rivadavia 905', 2], ['Almacén Doña Rosa', 'Sur', 'Sarmiento 1340', 2]];
+    ['Maxikiosco Avenida', 'Centro', 'Rivadavia 905', 2], ['Almacén Doña Rosa', 'Sur', 'Sarmiento 1340', 2],
+    ['Súper Los Hermanos', 'Oeste', 'Pellegrini 2850', 2], ['Kiosco Terminal', 'Oeste', 'Córdoba 3720', 2], ['Despensa Anita', 'Sur', 'Ayacucho 2210', 2]];
   for (const [n, z, a, s] of clients) run('INSERT INTO clients(name,zone,address,price_list_id,seller_id) VALUES(?,?,?,1,?)', n, z, a, s);
+  const places = [[-32.9462, -60.6386], [-32.9215, -60.6718], [-32.9688, -60.6452], [-32.9421, -60.6507], [-32.9517, -60.6473],
+    [-32.9596, -60.6412], [-32.9563, -60.6689], [-32.9398, -60.6702], [-32.9641, -60.6318]];
+  places.forEach(([lat, lng], i) => run('UPDATE clients SET lat=?,lng=? WHERE id=?', lat, lng, i + 1));
+  run("UPDATE settings SET value='-32.9489,-60.6601' WHERE key='depot'");
   const ago = (d) => new Date(Date.now() - d * 864e5);
   const orders = [[1, 2, 'entregado', 26, [[1, 3], [3, 8], [2, 1]]], [3, 2, 'entregado', 17, [[4, 12], [6, 3], [7, 2]]], [2, 3, 'entregado', 15, [[1, 5], [8, 4]]],
     [1, 2, 'entregado', 12, [[1, 4], [3, 10]]], [2, 3, 'entregado', 8, [[1, 6], [5, 3]]], [3, 2, 'entregado', 3, [[4, 15], [6, 4]]],
     [4, 3, 'entregado', 0, [[3, 12], [2, 2]]], [5, 2, 'entregado', 6, [[3, 6], [15, 2]]], [6, 2, 'entregado', 4, [[7, 3], [13, 1]]],
-    [1, 2, 'en_reparto', 1, [[2, 3]]], [5, 2, 'en_reparto', 0, [[3, 5], [11, 3]]], [6, 2, 'preparado', 0, [[7, 2], [10, 2]]], [2, 3, 'preparado', 0, [[4, 8]]],
+    [1, 2, 'en_reparto', 1, [[2, 3]]], [5, 2, 'en_reparto', 0, [[3, 5], [11, 3]]], [6, 2, 'preparado', 0, [[7, 2], [10, 2]]],
+    [7, 2, 'en_reparto', 0, [[8, 4], [9, 3]]], [8, 2, 'en_reparto', 0, [[4, 6], [15, 1]]], [9, 2, 'en_reparto', 0, [[12, 5], [13, 1]]], [2, 3, 'preparado', 0, [[4, 8]]],
     [3, 2, 'aprobado', 0, [[5, 2]]], [4, 3, 'pendiente', 0, [[1, 5], [6, 2]]]];
   for (const [c, s, status, d, items] of orders) {
     const total = items.reduce((t, [p, q]) => t + q * get('SELECT price FROM products WHERE id=?', p).price, 0);

@@ -4,11 +4,12 @@ import '@fontsource/ibm-plex-sans/400.css';
 import '@fontsource/ibm-plex-sans/500.css';
 import '@fontsource/ibm-plex-sans/600.css';
 import './styles.css';
-import { Truck, House, ClipboardList, Store, Package, Boxes, Wallet, ChartColumn, Users as UsersIcon, Settings as Gear, Menu, X, KeyRound, LogOut } from 'lucide-react';
+import { Route as RouteIcon, Truck, House, ClipboardList, Store, Package, Boxes, Wallet, ChartColumn, Users as UsersIcon, Settings as Gear, Menu, X, KeyRound, LogOut } from 'lucide-react';
 import { api, useData, useForm, Field, Modal, Toasts } from './ui.jsx';
 import Home from './pages/Home.jsx';
 import SellerHome from './pages/SellerHome.jsx';
 import Route from './pages/Delivery.jsx';
+import RoutePlan from './pages/RoutePlan.jsx';
 import Orders from './pages/Orders.jsx';
 import { Clients, Products, Stock } from './pages/Catalog.jsx';
 import Cash from './pages/Cash.jsx';
@@ -80,7 +81,7 @@ function NewPassword({ reload, onClose, forced }) {
 
 const PAGES = [
   ['inicio', 'Inicio', 'pedidos', (p) => (p.user.own_only ? <SellerHome {...p} /> : <Home {...p} />), House, ''],
-  ['reparto', 'Reparto', 'pedidos', Route, Truck, ''], ['pedidos', 'Pedidos', 'pedidos', Orders, ClipboardList, ''],
+  ['reparto', 'Reparto', 'pedidos', Route, Truck, ''], ['ruta', 'Ruta', 'pedidos', RoutePlan, RouteIcon, ''], ['pedidos', 'Pedidos', 'pedidos', Orders, ClipboardList, ''],
   ['clientes', 'Clientes', 'clientes', Clients, Store, ''], ['caja', 'Caja', 'caja', Cash, Wallet, ''],
   ['productos', 'Productos', 'productos', Products, Package, 'Mercadería'], ['stock', 'Stock', 'stock', Stock, Boxes, 'Mercadería'],
   ['estadisticas', 'Estadísticas', 'estadisticas', Stats, ChartColumn, 'Gestión'], ['usuarios', 'Usuarios', 'usuarios', Users, UsersIcon, 'Gestión'],

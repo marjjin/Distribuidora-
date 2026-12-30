@@ -3,17 +3,19 @@ import { MapPin, Phone } from 'lucide-react';
 import { Payment } from './Cash.jsx';
 import { startOrder } from './NewOrder.jsx';
 import { mapUrl } from './Delivery.jsx';
+import { LocationPicker, parsePoint } from './RoutePlan.jsx';
 import { api, useData, useForm, Page, Table, Modal, Field, Check, SearchBox, Add, Tabs, Sheet, money, toCents, fromCents, when } from '../ui.jsx';
 
-function ClientSheet({ client: c, user, onOrder, onPay, onEdit, onClose }) {
+function ClientSheet({ client: c, user, onOrder, onPay, onEdit, onLocate, onClose }) {
   const place = [c.address, c.zone].filter(Boolean).join(', ');
   const p = user.permissions;
   return (
     <Sheet title={c.name} onClose={onClose}>
       <div className="who"><div className="muted">{place || 'Sin dirección'}</div>{!c.approved && <span className="tag warn">Por aprobar</span>}</div>
-      {(c.address || c.phone) && <div className="stop-actions">
-        {c.address && <a className="btn" href={mapUrl(place)} target="_blank" rel="noreferrer"><MapPin size={16} />Mapa</a>}
+      {<div className="stop-actions">
+        {(c.address || c.lat != null) && <a className="btn" href={mapUrl(place, c)} target="_blank" rel="noreferrer"><MapPin size={16} />Mapa</a>}
         {c.phone && <a className="btn" href={`tel:${c.phone.replace(/[^\d+]/g, '')}`}><Phone size={16} />{c.phone}</a>}
+        {p.pedidos === 2 && <button className="alt" onClick={onLocate}>{c.lat != null ? 'Corregir ubicación' : 'Marcar ubicación'}</button>}
       </div>}
       <div className="grand"><span>{c.balance < 0 ? 'Saldo a favor' : 'Debe'}</span><b>{money(Math.abs(c.balance))}</b></div>
       {!c.approved && user.own_only && <p className="muted">Vas a poder venderle cuando administración lo apruebe.</p>}
@@ -52,6 +54,7 @@ export function Clients({ user, settings, start, go }) {
   const [view, setView] = useState(start || 'todos');
   const [sheet, setSheet] = useState(null);
   const [pay, setPay] = useState(null);
+  const [locate, setLocate] = useState(null);
   const [q, setQ] = useState('');
   const can = user.permissions.clientes === 2;
   const rows = (data?.clients || []).filter((c) => (view === 'todos' || c.balance > 0) && `${c.name} ${c.zone}`.toLowerCase().includes(q.toLowerCase()));
@@ -67,7 +70,9 @@ export function Clients({ user, settings, start, go }) {
         { label: 'Debe', num: true, render: (c) => money(c.balance) },
         { label: '', render: (c) => <button className="link" onClick={() => setSheet(c)}>Ver</button> }]} />
       {sheet && <ClientSheet client={sheet} user={user} onClose={() => setSheet(null)} onOrder={() => { startOrder(user, sheet.id); go('pedidos/nuevo'); }}
-        onPay={() => { setPay(sheet); setSheet(null); }} onEdit={() => { setEdit(sheet); setSheet(null); }} />}
+        onPay={() => { setPay(sheet); setSheet(null); }} onEdit={() => { setEdit(sheet); setSheet(null); }} onLocate={() => { setLocate(sheet); setSheet(null); }} />}
+      {locate && <LocationPicker title={`Ubicación de ${locate.name}`} value={locate.lat != null ? { lat: locate.lat, lng: locate.lng } : null} near={parsePoint(settings.depot)}
+        onSave={(pt) => api(`/clients/${locate.id}/location`, pt)} onClose={() => { setLocate(null); load(); }} />}
       {pay && <Payment client={pay} clients={data.clients} methods={settings.payment_methods.split(',').map((s) => s.trim())} onClose={() => { setPay(null); load(); }} />}
       {edit && <ClientForm client={edit} lists={data.lists} user={user} settings={settings} onClose={() => { setEdit(null); load(); }} />}
     </Page>

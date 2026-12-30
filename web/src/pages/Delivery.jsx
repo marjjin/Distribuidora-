@@ -1,8 +1,8 @@
 import { useState } from 'react';
-import { MapPin, Phone, Truck } from 'lucide-react';
+import { MapPin, Phone, Route as RouteIcon, Truck } from 'lucide-react';
 import { api, useData, useForm, Page, Modal, Field, toast, money, toCents, fromCents, dueDay, today } from '../ui.jsx';
 
-export const mapUrl = (address) => `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(address)}`;
+export const mapUrl = (address, c) => `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(c?.lat != null ? `${c.lat},${c.lng}` : address)}`;
 
 // Registra el resultado de la entrega y, si corresponde, el cobro en el mismo paso.
 export function DeliveryForm({ order, user, settings, onClose }) {
@@ -69,7 +69,7 @@ export default function Route({ user, settings, go }) {
           {late && <span className="tag bad">Atrasada, era para {dueDay(o.delivery_date)}</span>}{o.delivery_date > today() && <span className="tag">Para {dueDay(o.delivery_date)}</span>}{' '}
           {o.balance > 0 && <span className="tag warn">Debe {money(o.balance)}</span>}</p>}
         {children && <div className="stop-actions">
-          {o.address && <a className="btn" href={mapUrl(place)} target="_blank" rel="noreferrer"><MapPin size={16} />Mapa</a>}
+          {o.address && <a className="btn" href={mapUrl(place, o)} target="_blank" rel="noreferrer"><MapPin size={16} />Mapa</a>}
           {o.phone && <a className="btn" href={`tel:${o.phone.replace(/[^\d+]/g, '')}`}><Phone size={16} />Llamar</a>}
           {children}
         </div>}
@@ -77,7 +77,7 @@ export default function Route({ user, settings, go }) {
     );
   };
   return (
-    <Page title="Reparto" data={data} error={error || failure}>
+    <Page title="Reparto" data={data} error={error || failure} action={out.length > 0 && <button className="alt" onClick={() => go('ruta')}><RouteIcon size={16} />Ver ruta</button>}>
       {data && <>
         <section><h2>Para entregar</h2>
           {out.length ? <ul className="panel stops">{out.map((o) => <Stop key={o.id} o={o}><button onClick={() => setOrder(o)}>Registrar entrega</button></Stop>)}</ul>

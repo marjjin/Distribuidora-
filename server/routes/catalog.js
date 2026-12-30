@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import { all, get, run, tx, now, settings } from '../db.js';
 import { need, fail, log } from '../auth.js';
-import { int, text } from '../util.js';
+import { int, text, point } from '../util.js';
 
 const r = Router();
 export const RESERVED = `COALESCE((SELECT SUM(i.qty) FROM order_items i JOIN orders o ON o.id=i.order_id
@@ -86,6 +86,16 @@ r.put('/clients/:id', need('clientes', 2), (req, res) => {
   const b = clientBody(req, old);
   run('UPDATE clients SET name=?,phone=?,address=?,zone=?,price_list_id=?,credit_limit=?,approved=? WHERE id=?', ...b.base, ...b.managed, old.id);
   log(req.user.id, `Modificó el cliente ${b.base[0]}`);
+  res.json({ ok: true });
+});
+// Puede marcarla quien atiende al cliente o quien le lleva un pedido.
+r.post('/clients/:id/location', need('pedidos', 2), (req, res) => {
+  const c = get('SELECT * FROM clients WHERE id=?', Number(req.params.id));
+  const allowed = c && (!req.user.own_only || c.seller_id === req.user.id
+    || get("SELECT 1 FROM orders WHERE client_id=? AND deliverer_id=? AND status IN ('aprobado','preparado','en_reparto')", c.id, req.user.id));
+  if (!allowed) fail('Cliente inexistente.', 404);
+  run('UPDATE clients SET lat=?,lng=? WHERE id=?', ...point(req.body), c.id);
+  log(req.user.id, `Marcó la ubicación de ${c.name}`);
   res.json({ ok: true });
 });
 r.post('/price-lists', need('configuracion', 2), (req, res) => {

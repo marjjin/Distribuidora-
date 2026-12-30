@@ -56,6 +56,10 @@ test('circuito completo y permisos', async () => {
   const [o] = await ok(seller('/orders'));
   const partial = { status: 'parcial', delivered: { [o.items[0].id]: 3 }, note: 'Faltó lugar' };
   assert.equal((await ok(seller('/seller'))).route, 1);
+  await ok(seller('/clients/1/location', { lat: -32.95, lng: -60.65 }));
+  assert.equal((await seller('/clients/2/location', { lat: -32.95, lng: -60.65 })).status, 404, 'cliente de otro');
+  assert.equal((await seller('/clients/1/location', { lat: null, lng: 'x' })).status, 400);
+  assert.equal((await ok(seller('/orders')))[0].lat, -32.95);
   assert.equal((await seller('/orders/1/status', { ...partial, payment: { amount: 2000, method: 'Trueque' } })).status, 400);
   assert.equal((await ok(seller('/orders')))[0].status, 'en_reparto', 'si falla el cobro no se registra la entrega');
   await ok(seller('/orders/1/status', { ...partial, payment: { amount: 2000, method: 'Efectivo' } }));

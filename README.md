@@ -26,6 +26,10 @@ Desarrollo: `npm run dev` (abre en http://localhost:5173). Pruebas: `npm test`.
 
 El despliegue en Vercel (`api/index.js`) es solo una demostración: usa una base en memoria con datos inventados, se entra sin contraseña como administrador o como vendedor y los cambios se pierden. No cargues datos reales. Para producción falta pasar la base a Supabase.
 
+## Mapa y rutas
+
+El mapa usa los mosaicos públicos de OpenStreetMap, pensados para poco uso. La demo consulta además el servidor público de OSRM, que no sirve para producción: ahí hay que definir `ROUTER_URL` con uno propio o contratado, que recibe las coordenadas de las paradas.
+
 ## Publicarlo
 
 | Variable | Para qué |
@@ -34,13 +38,14 @@ El despliegue en Vercel (`api/index.js`) es solo una demostración: usa una base
 | `SETUP_CODE` | Obligatoria en producción: código para crear el primer administrador |
 | `TRUST_PROXY=1` | Si hay un proxy delante (Railway, Render, Nginx) |
 | `DB_FILE` | Ruta de la base SQLite. Tiene que estar en un disco persistente |
+| `ROUTER_URL` | Opcional: servidor OSRM para calcular rutas por calles. Sin él, las distancias son aproximadas |
 | `PORT` | Puerto, por defecto 3000 |
 
 Hacé copias de seguridad de la base. SQLite no sirve en hostings sin disco persistente, como Vercel.
 
 ## Todavía no incluye
 
-- Recorrido de reparto optimizado en un mapa propio (hoy abre cada dirección en Google Maps)
+- Tránsito en vivo y horarios de los clientes en la ruta de reparto
 - Trabajo sin conexión
 - Stock por vehículo (autoventa)
 - Reprogramar automáticamente lo que quedó sin entregar (hoy vuelve al stock)

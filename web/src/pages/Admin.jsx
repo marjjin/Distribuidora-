@@ -1,4 +1,6 @@
 import { useState } from 'react';
+import { MapPin } from 'lucide-react';
+import { LocationPicker, parsePoint } from './RoutePlan.jsx';
 import { api, useData, useForm, Page, Table, Modal, Field, Check, when } from '../ui.jsx';
 
 const NAMES = { pedidos: 'Pedidos', clientes: 'Clientes', productos: 'Productos', stock: 'Stock', caja: 'Caja', estadisticas: 'Estadísticas', usuarios: 'Usuarios', configuracion: 'Configuración', costos: 'Costos y ganancia' };
@@ -72,6 +74,7 @@ export function Settings({ user, settings, reload }) {
   const { data, load } = useData('/clients');
   const [list, bindList, setList] = useForm({ name: '', percent: '' });
   const can = user.permissions.configuracion === 2;
+  const [depot, setDepot] = useState(false);
   const flag = (k, label) => <Check label={label} checked={f[k] === '1'} onChange={(v) => setF({ ...f, [k]: v ? '1' : '0' })} />;
   const run = (fn, ok) => async (e) => {
     e.preventDefault();
@@ -89,6 +92,12 @@ export function Settings({ user, settings, reload }) {
           {flag('allow_no_stock', 'Permitir vender sin stock')}
           {can && <div><button>Guardar cambios</button></div>}
         </form>
+      </section>
+      <section style={{ maxWidth: 460 }}>
+        <h2>Depósito</h2>
+        <p className="muted">{settings.depot ? 'Las rutas de reparto salen desde el punto marcado.' : 'Marcá dónde está para calcular las rutas de reparto.'}</p>
+        {can && <button className="alt" onClick={() => setDepot(true)}><MapPin size={16} />{settings.depot ? 'Cambiar ubicación' : 'Marcar ubicación'}</button>}
+        {depot && <LocationPicker title="Ubicación del depósito" value={parsePoint(settings.depot)} onSave={async (p) => { await api('/settings/depot', p); await reload(); }} onClose={() => setDepot(false)} />}
       </section>
       <section style={{ maxWidth: 460 }}>
         <h2>Listas de precios</h2>

@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import { all, get, run, tx, MODULES } from '../db.js';
 import { need, fail, checkPassword, log } from '../auth.js';
-import { text } from '../util.js';
+import { text, point } from '../util.js';
 
 const r = Router();
 const roleRow = (id) => get('SELECT * FROM roles WHERE id=?', Number(id)) || fail('Rol inexistente.', 404);
@@ -60,6 +60,11 @@ r.put('/roles/:id', need('usuarios', 2), (req, res) => {
   const b = roleBody(req);
   run('UPDATE roles SET name=?,permissions=?,own_only=? WHERE id=?', ...b, role.id);
   log(req.user.id, `Modificó el rol ${b[0]}`);
+  res.json({ ok: true });
+});
+r.post('/settings/depot', need('configuracion', 2), (req, res) => {
+  run("UPDATE settings SET value=? WHERE key='depot'", point(req.body).join(','));
+  log(req.user.id, 'Cambió la ubicación del depósito');
   res.json({ ok: true });
 });
 r.put('/settings', need('configuracion', 2), (req, res) => {

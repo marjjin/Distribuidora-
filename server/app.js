@@ -12,7 +12,7 @@ export const app = express();
 app.disable('x-powered-by');
 if (process.env.TRUST_PROXY) app.set('trust proxy', 1);
 app.use((req, res, next) => {
-  res.set({ 'X-Content-Type-Options': 'nosniff', 'X-Frame-Options': 'DENY', 'Referrer-Policy': 'same-origin' });
+  res.set({ 'X-Content-Type-Options': 'nosniff', 'X-Frame-Options': 'DENY', 'Referrer-Policy': 'strict-origin-when-cross-origin' });
   // Las escrituras exigen JSON: un formulario de otro sitio no puede enviarlo sin CORS.
   if (req.path.startsWith('/api/') && req.method !== 'GET' && !req.is('application/json'))
     return res.status(415).json({ error: 'Formato no admitido.' });
@@ -21,7 +21,9 @@ app.use((req, res, next) => {
 app.use(express.json({ limit: '200kb' }));
 
 const hasUsers = () => !!get('SELECT 1 FROM users');
-const session = (user) => ({ user, settings: settings() });
+// Servidor OSRM para calcular por calles. El público es solo para la demo; en producción va uno propio o contratado.
+const ROUTER = process.env.ROUTER_URL || (isDemo() ? 'https://router.project-osrm.org' : '');
+const session = (user) => ({ user, settings: { ...settings(), router: ROUTER } });
 
 app.get('/api/session', (req, res) => {
   const user = currentUser(req);
