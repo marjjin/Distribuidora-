@@ -24,7 +24,7 @@ Desarrollo: `npm run dev` (abre en http://localhost:5173). Pruebas: `npm test`.
 
 ## Demo en Vercel
 
-El despliegue en Vercel (`api/index.js`) es solo una demostración: usa una base en memoria con datos inventados, se entra sin contraseña como administrador o como vendedor y los cambios se pierden. No cargues datos reales. Para producción falta pasar la base a Supabase.
+El despliegue en Vercel (`api/index.js`) es solo una demostración: usa una base en memoria con datos inventados, se entra con las cuentas de prueba que muestra la pantalla de ingreso (`admin` y `vendedor`) y los cambios se pierden. No cargues datos reales. Para producción falta pasar la base a Supabase.
 
 ## Mapa y rutas
 

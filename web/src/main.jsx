@@ -6,6 +6,7 @@ import '@fontsource/ibm-plex-sans/600.css';
 import './styles.css';
 import { TrendingUp, Route as RouteIcon, Truck, House, ClipboardList, Store, Package, Boxes, Wallet, ChartColumn, Users as UsersIcon, Settings as Gear, Menu, X, KeyRound, LogOut } from 'lucide-react';
 import { api, useData, useForm, Field, Modal, Toasts } from './ui.jsx';
+import Access from './pages/Access.jsx';
 import Home from './pages/Home.jsx';
 import SellerHome from './pages/SellerHome.jsx';
 import Route from './pages/Delivery.jsx';
@@ -16,55 +17,6 @@ import { Clients, Products, Stock } from './pages/Catalog.jsx';
 import Cash from './pages/Cash.jsx';
 import Stats from './pages/Stats.jsx';
 import { Users, Settings } from './pages/Admin.jsx';
-
-function Access({ session, reload }) {
-  const setup = session.setup;
-  const [f, bind] = useForm({});
-  const [error, setError] = useState('');
-  const [busy, setBusy] = useState(false);
-  async function send(e) {
-    e.preventDefault(); setBusy(true); setError('');
-    try { await api(setup ? '/setup' : '/login', f); await reload(); }
-    catch (err) { setError(err.message); }
-    setBusy(false);
-  }
-  const enter = async (as) => {
-    try { await api('/demo', { as }); location.hash = ''; await reload(); }
-    catch (err) { setError(err.message); }
-  };
-  return (
-    <div className="login">
-      <div className="side">
-        <h1>Del pedido a la caja, en un solo lugar</h1>
-        <ol><li>Se toma el pedido</li><li>Se prepara en depósito</li><li>Se entrega</li><li>Se cobra y se rinde</li></ol>
-      </div>
-      {session.demo ? (
-      <form onSubmit={(e) => { e.preventDefault(); enter('admin'); }}>
-        <h1>Demostración</h1>
-        <p className="muted">Los datos son inventados y lo que cargues se borra cada tanto.</p>
-        {error && <p className="error" role="alert">{error}</p>}
-        <button>Entrar como administrador</button>
-        <button type="button" className="alt" onClick={() => enter('vendedor')}>Entrar como vendedor</button>
-      </form>
-      ) : (
-      <form onSubmit={send}>
-        <h1>{setup ? 'Crear el administrador' : 'Ingresar'}</h1>
-        {setup && <>
-          <p className="muted">Se hace una sola vez, al instalar el sistema.</p>
-          <Field label="Nombre del negocio" {...bind('business')} />
-          <Field label="Tu nombre" required {...bind('name')} />
-        </>}
-        <Field label="Usuario" required autoComplete="username" autoCapitalize="none" {...bind('username')} />
-        <Field label="Contraseña" required type="password" minLength={setup ? 8 : undefined} autoComplete={setup ? 'new-password' : 'current-password'} {...bind('password')} />
-        {setup && session.needsCode && <Field label="Código de instalación" required type="password" {...bind('code')} />}
-        {error && <p className="error" role="alert">{error}</p>}
-        <button disabled={busy}>{setup ? 'Crear cuenta' : 'Ingresar'}</button>
-        {!setup && <p className="muted">¿Olvidaste tu contraseña? Pedile al administrador que te asigne una nueva.</p>}
-      </form>
-      )}
-    </div>
-  );
-}
 
 function NewPassword({ reload, onClose, forced }) {
   const [f, bind] = useForm({ password: '', repeat: '' });

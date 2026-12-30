@@ -2,7 +2,7 @@ import express from 'express';
 import { existsSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { all, get, run, tx, settings } from './db.js';
-import { HttpError, fail, login, logout, currentUser, startSession, checkPassword, log, isDemo, demoEnter } from './auth.js';
+import { HttpError, fail, login, logout, currentUser, startSession, checkPassword, log, isDemo, demoLogin, DEMO_PASSWORD } from './auth.js';
 import admin from './routes/admin.js';
 import catalog from './routes/catalog.js';
 import orders from './routes/orders.js';
@@ -29,7 +29,7 @@ const session = (user) => ({ user, settings: { ...settings(), router: ROUTER } }
 app.get('/api/session', (req, res) => {
   const user = currentUser(req);
   if (user) return res.json(session(user));
-  res.json({ user: null, demo: isDemo(), setup: !hasUsers(), needsCode: !!process.env.SETUP_CODE });
+  res.json({ user: null, business: settings().business, demo: isDemo() && DEMO_PASSWORD, setup: !hasUsers(), needsCode: !!process.env.SETUP_CODE });
 });
 app.post('/api/setup', (req, res) => {
   if (hasUsers()) fail('El sistema ya está configurado.', 403);
@@ -46,12 +46,7 @@ app.post('/api/setup', (req, res) => {
   log(id, 'Creó la cuenta de administrador');
   res.json({ ok: true });
 });
-app.post('/api/login', (req, res) => { login(req, res); res.json({ ok: true }); });
-app.post('/api/demo', (req, res) => {
-  if (!isDemo()) fail('No disponible.', 404);
-  demoEnter(res, req.body.as);
-  res.json({ ok: true });
-});
+app.post('/api/login', (req, res) => { (isDemo() ? demoLogin : login)(req, res); res.json({ ok: true }); });
 app.post('/api/logout', (req, res) => { logout(req, res); res.json({ ok: true }); });
 
 app.use('/api', (req, _res, next) => {

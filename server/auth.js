@@ -46,7 +46,14 @@ export function logout(req, res) {
 }
 // En la demo no hay sesiones guardadas: cada instancia del hosting tiene su propia memoria.
 export const isDemo = () => process.env.DEMO === '1';
-export const demoEnter = (res, as) => res.cookie('demo', as === 'vendedor' ? 'vendedor' : 'admin', { httpOnly: true, sameSite: 'strict', secure: true, maxAge: MAX_AGE });
+// Cuentas públicas de prueba: solo existen en la demo y abren datos inventados.
+export const DEMO_PASSWORD = 'reparto-2026';
+export function demoLogin(req, res) {
+  const name = String(req.body.username || '').trim().toLowerCase();
+  if (!['admin', 'vendedor'].includes(name) || req.body.password !== DEMO_PASSWORD) fail('Usuario o contraseña incorrectos.', 401);
+  demoEnter(res, name);
+}
+const demoEnter = (res, as) => res.cookie('demo', as, { httpOnly: true, sameSite: 'strict', secure: true, maxAge: MAX_AGE });
 const USER = 'SELECT u.id,u.name,u.username,u.must_change,r.name role,r.permissions,r.own_only FROM users u JOIN roles r ON r.id=u.role_id';
 export function currentUser(req) {
   if (isDemo()) {
