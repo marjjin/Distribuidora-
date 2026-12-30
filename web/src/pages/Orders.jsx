@@ -35,7 +35,7 @@ function Detail({ order: o, business, onEdit, users, office, can, next, onNext, 
       </ul>
       <dl>
         <dt>Fecha</dt><dd className={isLate(o) ? 'late' : ''}>{o.delivery_date.split('-').reverse().join('/')}{isLate(o) && ', atrasado'}</dd>
-        <dt>Vendió</dt><dd>{o.seller}</dd>
+        <dt>Vendió</dt><dd>{o.seller}{o.source === 'cliente' && ', pedido por el cliente'}</dd>
         <dt>Entrega</dt><dd>{office && isOpen(o) && users.length
           ? <select aria-label="Quién entrega" value={o.deliverer_id} onChange={(e) => onAssign(e.target.value)}>{users.map((u) => <option key={u.id} value={u.id}>{u.name}</option>)}</select>
           : o.deliverer}</dd>
@@ -104,7 +104,7 @@ function OrderList({ user, settings, start, go }) {
           <li key={o.id}>
             <button className="open" onClick={() => setModal({ type: 'detail', id: o.id })}>{o.client}</button>
             <span className="total">{money(o.total)}</span>
-            <span className="meta muted">#{o.id}, <Due o={o} /></span>
+            <span className="meta muted">#{o.id}, <Due o={o} />{o.source === 'cliente' && <span className="web">Lo pidió el cliente</span>}</span>
             <span className="state"><State o={o} /></span>
             <span className="what muted">{o.items.map((i) => `${i.qty} × ${i.name}`).join(', ')}</span>
             <span className="by muted">{o.deliverer}</span>

@@ -60,7 +60,7 @@ r.get('/clients', need('clientes'), (req, res) => {
   res.json({
     clients: all(`SELECT c.*, ${BALANCE} balance, l.name price_list, u.name seller FROM clients c
       LEFT JOIN price_lists l ON l.id=c.price_list_id LEFT JOIN users u ON u.id=c.seller_id
-      ${own ? 'WHERE c.seller_id=?' : ''} ORDER BY c.approved, c.name`, ...(own ? [req.user.id] : [])),
+      ${own ? 'WHERE c.seller_id=?' : ''} ORDER BY c.approved, c.name`, ...(own ? [req.user.id] : [])).map(({ token, ...c }) => ({ ...c, linked: !!token })),
     lists: all('SELECT * FROM price_lists ORDER BY id'),
   });
 });

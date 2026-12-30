@@ -9,6 +9,7 @@ import orders from './routes/orders.js';
 import money from './routes/money.js';
 import prices from './routes/prices.js';
 import purchases from './routes/purchases.js';
+import { shop, links } from './routes/shop.js';
 import sales from './routes/sales.js';
 
 export const app = express();
@@ -51,6 +52,7 @@ app.post('/api/setup', (req, res) => {
 app.post('/api/login', (req, res) => { (isDemo() ? demoLogin : login)(req, res); res.json({ ok: true }); });
 app.post('/api/logout', (req, res) => { logout(req, res); res.json({ ok: true }); });
 
+app.use('/api/shop', shop);
 app.use('/api', (req, _res, next) => {
   req.user = currentUser(req);
   if (!req.user) fail('Tu sesión venció. Volvé a ingresar.', 401);
@@ -65,7 +67,7 @@ app.post('/api/password', (req, res) => {
   log(req.user.id, 'Cambió su contraseña');
   res.json({ ok: true });
 });
-app.use('/api', admin, catalog, orders, money, sales, prices, purchases);
+app.use('/api', admin, catalog, orders, money, sales, prices, purchases, links);
 app.use('/api', (_req, res) => res.status(404).json({ error: 'No existe.' }));
 
 const dist = resolve('web/dist');

@@ -45,7 +45,8 @@ r.get('/orders/usual/:client', need('pedidos', 2), (req, res) => {
   });
 });
 const canEdit = (req, id) => get(`SELECT * FROM orders o WHERE o.id=? AND o.status='pendiente' ${mine(req.user)}`, Number(id));
-function saveOrder(req, old) {
+// `req` aporta usuario y datos. `source: 'cliente'` es un pedido hecho desde el link público.
+export function saveOrder(req, old) {
   const cfg = settings(), b = req.body;
   const date = /^\d{4}-\d{2}-\d{2}$/.test(b.delivery_date) ? b.delivery_date : localDay();
   const items = Array.isArray(b.items) ? b.items : [];
@@ -68,10 +69,11 @@ function saveOrder(req, old) {
   if (c.credit_limit && c.balance + total > c.credit_limit) fail('El pedido supera el límite de crédito del cliente.');
   let id = old?.id;
   if (old) run('UPDATE orders SET client_id=?,delivery_date=?,total=?,discount=?,comment=? WHERE id=?', c.id, date, total, discount, comment, id);
-  else id = Number(run('INSERT INTO orders(client_id,seller_id,deliverer_id,status,created_at,delivery_date,total,discount,comment) VALUES(?,?,?,?,?,?,?,?,?)',
-    c.id, req.user.id, req.user.id, cfg.require_approval === '1' ? 'pendiente' : 'aprobado', now(), date, total, discount, comment).lastInsertRowid);
+  else id = Number(run('INSERT INTO orders(client_id,seller_id,deliverer_id,status,created_at,delivery_date,total,discount,comment,source) VALUES(?,?,?,?,?,?,?,?,?,?)',
+    c.id, req.user.id, req.user.id, cfg.require_approval === '1' || req.source ? 'pendiente' : 'aprobado', now(), date, total, discount, comment, req.source || 'vendedor').lastInsertRowid);
   for (const l of lines) run('INSERT INTO order_items(order_id,product_id,qty,price,cost) VALUES(?,?,?,?,?)', id, l.p.id, l.qty, l.price, l.p.cost);
-  log(req.user.id, `${old ? 'Modificó' : 'Cargó'} el pedido #${id}`);
+  if (req.source) log(null, `${c.name} hizo el pedido #${id} desde su link`);
+  else log(req.user.id, `${old ? 'Modificó' : 'Cargó'} el pedido #${id}`);
   return id;
 }
 r.post('/orders', need('pedidos', 2), (req, res) => res.json({ id: tx(() => saveOrder(req)) }));

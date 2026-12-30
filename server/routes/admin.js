@@ -79,6 +79,7 @@ r.put('/settings', need('configuracion', 2), (req, res) => {
   if (!(max >= 0 && max <= 90)) fail('El descuento máximo va de 0 a 90.');
   const values = {
     max_discount: String(max),
+    shop: b.shop === '1' ? '1' : '0',
     business: text(b.business, 'Nombre del negocio'),
     require_approval: b.require_approval === '1' ? '1' : '0',
     allow_no_stock: b.allow_no_stock === '1' ? '1' : '0',

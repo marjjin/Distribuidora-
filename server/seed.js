@@ -61,4 +61,7 @@ export function seed(password) {
     for (const l of lines) run('INSERT INTO purchase_items(purchase_id,product_id,qty,cost) VALUES(?,?,?,?)', id, l.id, l.q, l.cost);
     if (paid) run("INSERT INTO supplier_payments(supplier_id,user_id,amount,method,at) VALUES(?,1,?,'Transferencia',?)", s, Math.round(total * paid), at);
   }
+  run("UPDATE settings SET value='1' WHERE key='shop'");
+  run("UPDATE clients SET token='demo-'||id");
+  run("UPDATE orders SET source='cliente' WHERE id IN (SELECT MAX(id) FROM orders WHERE client_id IN (1,4) GROUP BY client_id)");
 }

@@ -92,6 +92,7 @@ export function Settings({ user, settings, reload }) {
           <Field label="Descuento máximo que puede dar un vendedor (%)" type="number" min="0" max="90" {...bind('max_discount')} />
           {flag('require_approval', 'Los pedidos necesitan aprobación')}
           {flag('new_client_approval', 'Los clientes que carga un vendedor necesitan aprobación')}
+          {flag('shop', 'Los clientes pueden pedir desde un link propio')}
           {flag('allow_no_stock', 'Permitir vender sin stock')}
           {can && <div><button>Guardar cambios</button></div>}
         </form>

@@ -250,9 +250,9 @@ main.entry{max-width:none;display:grid;align-content:center;justify-items:center
 .note{background:var(--bg);padding:11px 14px;border-radius:8px}.entry .error{display:flex;align-items:center;gap:8px}.entry .error svg{flex:none}
 .submit{min-height:50px;font-size:16px;border-radius:8px}.spin{animation:spin .8s linear infinite}@keyframes spin{to{rotate:360deg}}
 .accounts{border-top:1px solid var(--line);padding-top:24px}.accounts h2{margin-bottom:2px}.accounts>p{margin-bottom:14px}
-.accounts button{display:grid;grid-template-columns:20px 1fr 18px;gap:14px;width:100%;text-align:left;white-space:normal;background:var(--surface);color:var(--ink);border-color:var(--line);border-radius:8px;padding:11px 14px;font-weight:400}
-.accounts button+button{margin-top:8px}.accounts button:hover{border-color:var(--brand)}.accounts button[aria-pressed=true]{background:var(--brand-soft);border-color:var(--brand)}
-.accounts svg:first-child{color:var(--brand)}.accounts svg:last-child{color:var(--muted)}.accounts button span span{display:block;font-size:13.5px}
+.accounts button,.as-client{display:grid;grid-template-columns:20px 1fr 18px;gap:14px;width:100%;text-align:left;white-space:normal;background:var(--surface);color:var(--ink);border-color:var(--line);border-radius:8px;padding:11px 14px;font-weight:400}
+.accounts button+button,.as-client{margin-top:8px}.accounts button:hover,.as-client:hover{border-color:var(--brand)}.accounts button[aria-pressed=true]{background:var(--brand-soft);border-color:var(--brand)}
+.accounts svg:first-child{color:var(--brand)}.accounts svg:last-child{color:var(--muted)}.accounts button span span,.as-client span span{display:block;font-size:13.5px}
 @media(max-width:920px){
  .access{grid-template-columns:minmax(0,1fr);grid-template-rows:auto 1fr}
  .scene{padding:26px 24px 30px}.scene .pitch{display:none}.scene .mark{font-size:17px}
@@ -275,3 +275,14 @@ main.entry{max-width:none;display:grid;align-content:center;justify-items:center
 .results{margin-bottom:12px}.results li{border-bottom:1px solid var(--line)}.results li:last-child{border-bottom:0}.results button{width:100%;justify-content:space-between;text-align:left;white-space:normal;background:none;border:0;color:var(--ink);font-weight:400;padding:10px 16px}.results button:hover{background:var(--bg)}.results small,.sub small{display:block;color:var(--muted)}
 .buy li{padding:14px 16px;border-bottom:1px solid var(--line)}.buy li:last-child{border-bottom:0}.buy .icon{margin:-4px -8px 0 0}.buy .row{margin-top:10px;flex-wrap:nowrap}.buy .row>*{min-width:0}.sub{text-align:right;align-self:end;padding-bottom:8px;white-space:nowrap}
 .void{opacity:.55}.moves .amount .link{display:block;margin-left:auto;min-height:0;padding:0}
+
+/* Link del cliente */
+.as-client{align-items:center;border:1px solid var(--line);text-decoration:none}
+.web{display:block;color:var(--brand);font-weight:500}.center{justify-content:center}.copy{display:flex;gap:8px}.copy input{color:var(--muted)}.ask{background:var(--bg);border-radius:8px;padding:14px}.link.danger{color:var(--bad)}
+.shop-top{display:flex;justify-content:space-between;align-items:center;gap:12px;background:var(--surface);border-bottom:1px solid var(--line);padding:9px 24px;min-height:58px;position:sticky;top:0;z-index:9}
+.shop main{margin:0 auto;max-width:1180px;padding:28px 24px}.shop h1{margin-bottom:4px}.shop .pinned{top:58px}.shop .summary{top:82px;max-height:calc(100vh - 106px)}.shop .checkout{left:0}
+.repeat{width:100%;justify-content:flex-start;gap:14px;text-align:left;white-space:normal;margin:10px 0 6px;padding:12px 16px;background:var(--surface);color:var(--ink);border-color:var(--line);border-radius:8px;font-weight:400}.repeat:hover{background:var(--surface);border-color:var(--brand)}.repeat svg{flex:none;color:var(--brand)}.repeat small{display:block;font-size:13.5px;color:var(--muted)}
+.cart .small{font-size:13.5px;text-align:center}.shop .cart li{grid-template-columns:1fr auto}.shop .cart li .stepper{grid-column:1/-1}
+.mine li{padding:12px 0;border-bottom:1px solid var(--line)}.mine li:last-child{border-bottom:0}.mine p{margin:4px 0}.mine .link{margin-left:-6px}
+.shop-off{min-height:100dvh;display:grid;place-content:center;justify-items:center;gap:10px;text-align:center;padding:24px}.shop-off svg{color:var(--muted)}
+@media(max-width:760px){.shop main{padding:20px 16px}.shop-top{padding:7px 16px}}

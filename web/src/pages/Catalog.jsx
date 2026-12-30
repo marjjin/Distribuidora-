@@ -1,14 +1,15 @@
 import { useState } from 'react';
-import { MapPin, MessageCircle, Percent, Phone } from 'lucide-react';
+import { Link2, MapPin, MessageCircle, Percent, Phone } from 'lucide-react';
 import Prices from './Prices.jsx';
 import { Payment } from './Cash.jsx';
+import ClientLink from './ClientLink.jsx';
 import { startOrder } from './NewOrder.jsx';
 import { whatsapp } from '../share.js';
 import { mapUrl } from './Delivery.jsx';
 import { LocationPicker, parsePoint } from './RoutePlan.jsx';
 import { api, useData, useForm, Page, Table, Modal, Field, Check, SearchBox, Add, Tabs, Sheet, money, toCents, fromCents, when, day } from '../ui.jsx';
 
-function ClientSheet({ client: c, user, business, onOrder, onPay, onEdit, onLocate, onClose }) {
+function ClientSheet({ client: c, user, business, onOrder, onPay, onEdit, onLocate, onLink, onClose }) {
   const place = [c.address, c.zone].filter(Boolean).join(', ');
   const p = user.permissions;
   const { data: account } = useData(`/clients/${c.id}/account`);
@@ -20,6 +21,7 @@ function ClientSheet({ client: c, user, business, onOrder, onPay, onEdit, onLoca
         {c.phone && <a className="btn" href={`tel:${c.phone.replace(/[^\d+]/g, '')}`}><Phone size={16} />{c.phone}</a>}
         {p.pedidos === 2 && <button className="alt" onClick={onLocate}>{c.lat != null ? 'Corregir ubicación' : 'Marcar ubicación'}</button>}
       </div>}
+      {onLink && <button className="alt" onClick={onLink}><Link2 size={16} />{c.linked ? 'Link para pedir' : 'Crear link para pedir'}</button>}
       <div className="grand"><span>{c.balance < 0 ? 'Saldo a favor' : 'Debe'}</span><b>{money(Math.abs(c.balance))}</b></div>
       {c.balance > 0 && <a className="btn" href={whatsapp(c.phone, `Hola, te escribo de ${business}. Tu saldo pendiente es de ${money(c.balance)}. Cualquier consulta avisame.`)} target="_blank" rel="noreferrer"><MessageCircle size={16} />Enviar saldo por WhatsApp</a>}
       {account && (account.moves.length > 0 || account.visit) && <div><h2>Últimos movimientos</h2>
@@ -63,6 +65,7 @@ export function Clients({ user, settings, start, go }) {
   const [sheet, setSheet] = useState(null);
   const [pay, setPay] = useState(null);
   const [locate, setLocate] = useState(null);
+  const [link, setLink] = useState(null);
   const [q, setQ] = useState('');
   const can = user.permissions.clientes === 2;
   const rows = (data?.clients || []).filter((c) => (view === 'todos' || c.balance > 0) && `${c.name} ${c.zone}`.toLowerCase().includes(q.toLowerCase()));
@@ -78,9 +81,10 @@ export function Clients({ user, settings, start, go }) {
         { label: 'Debe', num: true, render: (c) => money(c.balance) },
         { label: '', render: (c) => <button className="link" onClick={() => setSheet(c)}>Ver</button> }]} />
       {sheet && <ClientSheet client={sheet} user={user} business={settings.business} onClose={() => setSheet(null)} onOrder={() => { startOrder(user, sheet.id); go('pedidos/nuevo'); }}
-        onPay={() => { setPay(sheet); setSheet(null); }} onEdit={() => { setEdit(sheet); setSheet(null); }} onLocate={() => { setLocate(sheet); setSheet(null); }} />}
+        onPay={() => { setPay(sheet); setSheet(null); }} onLink={settings.shop === '1' && can && sheet.approved ? () => { setLink(sheet); setSheet(null); } : null} onEdit={() => { setEdit(sheet); setSheet(null); }} onLocate={() => { setLocate(sheet); setSheet(null); }} />}
       {locate && <LocationPicker title={`Ubicación de ${locate.name}`} value={locate.lat != null ? { lat: locate.lat, lng: locate.lng } : null} near={parsePoint(settings.depot)}
         onSave={(pt) => api(`/clients/${locate.id}/location`, pt)} onClose={() => { setLocate(null); load(); }} />}
+      {link && <ClientLink client={link} business={settings.business} onClose={() => { setLink(null); load(); }} />}
       {pay && <Payment client={pay} clients={data.clients} methods={settings.payment_methods.split(',').map((s) => s.trim())} onClose={() => { setPay(null); load(); }} />}
       {edit && <ClientForm client={edit} lists={data.lists} user={user} settings={settings} onClose={() => { setEdit(null); load(); }} />}
     </Page>

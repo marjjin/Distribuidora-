@@ -1,0 +1,48 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { start } from './helper.js';
+
+test('pedido directo del cliente', async () => {
+  const { client, ok, pass, close } = await start();
+  const admin = client();
+  await ok(admin('/setup', { name: 'Admin', username: 'admin', password: pass() }));
+  await ok(admin('/products', { name: 'Yerba', unit: 'caja', cost: 50000, price: 100000, min_stock: 0 }));
+  await ok(admin('/products', { name: 'Oculto', unit: 'caja', cost: 1, price: 2, min_stock: 0, active: false }));
+  await ok(admin('/stock/moves', { product_id: 1, qty: 30, reason: 'Compra' }));
+  await ok(admin('/price-lists', { name: 'Mayorista', percent: -10 }));
+  const p = pass(), ana = client();
+  await ok(admin('/users', { name: 'Ana', username: 'ana', password: p, role_id: 2 })); await ok(ana('/login', { username: 'ana', password: p })); await ok(ana('/password', { password: pass() }));
+  await ok(ana('/clients', { name: 'Kiosco' }));
+  await ok(admin('/clients', { name: 'Otro', approved: true, price_list_id: 1 }));
+  const link = (who, id, action = 'get') => who(`/clients/${id}/link`, { action });
+  assert.equal((await link(admin, 2)).status, 400, 'apagado por defecto');
+  const { settings } = await ok(admin('/session'));
+  await ok(admin('/settings', { ...settings, shop: '1' }, 'PUT'));
+  assert.equal((await link(ana, 1)).status, 400, 'sin aprobar'); assert.equal((await link(ana, 2)).status, 404, 'cliente ajeno');
+  await ok(admin('/clients/1', { name: 'Kiosco', approved: true, price_list_id: 2 }, 'PUT'));
+  const { token } = await ok(link(ana, 1));
+  assert.ok(token.length >= 32); assert.equal((await ok(link(ana, 1))).token, token);
+  const list = (await ok(admin('/clients'))).clients; assert.ok(!JSON.stringify(list).includes(token)); assert.equal(list.find((c) => c.id === 1).linked, true);
+  for (const t of ['', 'nada', 'x'.repeat(32), '%']) assert.equal((await client({ 'X-Shop-Token': t })('/shop')).status, 404);
+  const shop = client({ 'X-Shop-Token': token });
+  const view = await ok(shop('/shop'));
+  assert.deepEqual(view.products, [{ id: 1, name: 'Yerba', category: '', unit: 'caja', price: 90000, max: null }], 'sin costo, stock exacto ni productos pausados');
+  for (const path of ['/orders', '/clients', '/products', '/users']) assert.equal((await shop(path)).status, 401, 'el link no abre el panel');
+  // el cliente no puede fijar cliente, descuento, precio ni estado
+  const order = { items: [{ product_id: 1, qty: 25, price: 1 }], client_id: 2, discount: 90, status: 'aprobado', comment: 'Por la mañana' };
+  const r = await ok(shop('/shop/orders', order));
+  const [o] = await ok(admin('/orders'));
+  assert.deepEqual([o.id, o.client, o.seller, o.status, o.total, o.discount, o.source, o.comment], [r.id, 'Kiosco', 'Ana', 'pendiente', 2250000, 0, 'cliente', 'Por la mañana']);
+  assert.equal((await ok(ana('/orders'))).length, 1, 'le llega a su vendedora');
+  assert.equal((await ok(shop('/shop'))).products[0].max, 5, 'avisa cuando queda poco');
+  for (const [bad, why] of [[{ items: [{ product_id: 1, qty: 6 }] }, 'sin stock'], [{ items: [] }, 'vacío'], [{ items: [{ product_id: 2, qty: 1 }] }, 'pausado'], [{ items: [{ product_id: 1, qty: 1 }], delivery_date: '2020-01-01' }, 'fecha pasada'], [{ items: [{ product_id: 1, qty: -1 }] }, 'negativa']]) assert.equal((await shop('/shop/orders', bad)).status, 400, why);
+  await ok(ana('/orders', { client_id: 1, items: [{ product_id: 1, qty: 1 }] }));
+  assert.equal((await ok(shop('/shop'))).orders.length, 1, 'solo ve lo que pidió desde el link');
+  const { token: renewed } = await ok(link(ana, 1, 'renew')); assert.notEqual(renewed, token);
+  assert.equal((await shop('/shop')).status, 404, 'el link anterior deja de andar');
+  const again = client({ 'X-Shop-Token': renewed }); await ok(again('/shop'));
+  await ok(link(admin, 1, 'off')); assert.equal((await again('/shop')).status, 404);
+  const { token: last } = await ok(link(admin, 1)); await ok(admin('/settings', { ...settings, shop: '0' }, 'PUT'));
+  assert.equal((await client({ 'X-Shop-Token': last })('/shop')).status, 404, 'se apaga para todos');
+  close();
+});

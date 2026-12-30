@@ -1,6 +1,6 @@
 # Sistema para distribuidoras
 
-Panel de administración: pedidos, clientes, productos, stock, caja, estadísticas, usuarios y roles.
+Panel de administración y de vendedor: precios, compras y proveedores, pedidos por link del cliente, pedidos, clientes, productos, stock, caja, estadísticas, usuarios y roles.
 
 ## Cómo probarlo
 
@@ -31,6 +31,10 @@ El despliegue en Vercel (`api/index.js`) es solo una demostración: usa una base
 El mapa usa los mosaicos públicos de OpenStreetMap, pensados para poco uso. La demo consulta además el servidor público de OSRM, que no sirve para producción: ahí hay que definir `ROUTER_URL` con uno propio o contratado, que recibe las coordenadas de las paradas.
 
 El vendedor puede activar su ubicación en Ruta: se usa como punto de salida, se envía al servicio de rutas configurado y no se guarda.
+
+## Pedidos por link
+
+Se activa en Configuración. Cada cliente aprobado tiene un link secreto (`/#tienda/...`) que se crea desde su ficha: muestra el catálogo con sus precios y permite enviar pedidos, que siempre entran como pendientes. Quien tenga el link puede pedir a nombre de ese cliente; se puede cambiar o desactivar en cualquier momento. En la demo los links son fijos (`demo-1`, `demo-2`...).
 
 ## Publicarlo
 

@@ -57,6 +57,9 @@ CREATE TABLE IF NOT EXISTS purchases(id INTEGER PRIMARY KEY, supplier_id INTEGER
 CREATE TABLE IF NOT EXISTS purchase_items(id INTEGER PRIMARY KEY, purchase_id INTEGER NOT NULL REFERENCES purchases(id), product_id INTEGER NOT NULL REFERENCES products(id), qty INTEGER NOT NULL, cost INTEGER NOT NULL);
 CREATE TABLE IF NOT EXISTS supplier_payments(id INTEGER PRIMARY KEY, supplier_id INTEGER NOT NULL REFERENCES suppliers(id), user_id INTEGER NOT NULL REFERENCES users(id),
   amount INTEGER NOT NULL, method TEXT NOT NULL, at TEXT NOT NULL, voided_at TEXT);`);
+addColumn('orders', 'source', "TEXT NOT NULL DEFAULT 'vendedor'");
+addColumn('clients', 'token', 'TEXT');
+db.exec('CREATE UNIQUE INDEX IF NOT EXISTS client_token ON clients(token)');
 addColumn('products', 'supplier_id', 'INTEGER REFERENCES suppliers(id)');
 db.exec('CREATE TABLE IF NOT EXISTS visits(id INTEGER PRIMARY KEY, client_id INTEGER NOT NULL REFERENCES clients(id), user_id INTEGER NOT NULL REFERENCES users(id), reason TEXT NOT NULL, at TEXT NOT NULL)');
 
@@ -85,6 +88,6 @@ if (!get('SELECT 1 FROM roles')) {
 // Los módulos nuevos quedan habilitados para el administrador.
 run('UPDATE roles SET permissions=? WHERE id=1', perms(Object.fromEntries(MODULES.map((m) => [m, 2]))));
 const defaults = { business: 'Distribuidora', require_approval: '1', allow_no_stock: '0', new_client_approval: '1',
-  payment_methods: 'Efectivo,Transferencia,Cheque', depot: '', max_discount: '10' };
+  payment_methods: 'Efectivo,Transferencia,Cheque', depot: '', max_discount: '10', shop: '0' };
 for (const [k, v] of Object.entries(defaults)) run('INSERT OR IGNORE INTO settings VALUES(?,?)', k, v);
 export const settings = () => Object.fromEntries(all('SELECT * FROM settings').map((r) => [r.key, r.value]));

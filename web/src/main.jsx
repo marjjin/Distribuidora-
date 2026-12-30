@@ -10,6 +10,7 @@ import Access from './pages/Access.jsx';
 import Home from './pages/Home.jsx';
 import SellerHome from './pages/SellerHome.jsx';
 import Route from './pages/Delivery.jsx';
+import Shop from './pages/Shop.jsx';
 import Purchases from './pages/Purchases.jsx';
 import Sales from './pages/Sales.jsx';
 import RoutePlan from './pages/RoutePlan.jsx';
@@ -63,6 +64,7 @@ function App() {
   }, [menu]);
   const [section, detail] = route.split('/');
   window.onhashchange = () => { setRoute(location.hash.slice(1)); window.scrollTo(0, 0); };
+  if (section === 'tienda') return <Shop key={detail} token={detail || ''} />;
   if (!session) return <p style={{ padding: 24 }}>{error || 'Cargando…'}</p>;
   const { user, settings } = session;
   if (!user) return <Access session={session} reload={load} />;

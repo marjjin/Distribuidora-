@@ -17,7 +17,7 @@ export function startEdit(user, o) {
   write(`edicion-${user.id}`, { edit: o.id, client: o.client_id, date: o.delivery_date, discount: o.discount, comment: o.comment, cart: Object.fromEntries(o.items.map((i) => [i.product_id, i.qty])) });
 }
 
-function Stepper({ product, qty, max, onChange }) {
+export function Stepper({ product, qty, max, onChange }) {
   const set = (v) => onChange(product.id, Math.min(max, Math.max(0, Math.floor(Number(v)) || 0)));
   if (!qty) return <button type="button" className="soft" disabled={max < 1} aria-label={`Agregar ${product.name}`} onClick={() => set(1)}><Plus size={16} />Agregar</button>;
   return (

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { ArrowUpFromLine, ChevronRight, CircleAlert, Eye, EyeOff, LoaderCircle, LockKeyhole, ShieldCheck, Truck, UserRound } from 'lucide-react';
+import { ArrowUpFromLine, ChevronRight, CircleAlert, Eye, EyeOff, LoaderCircle, LockKeyhole, ShieldCheck, Store, Truck, UserRound } from 'lucide-react';
 import { api, useForm, Field } from '../ui.jsx';
 
 const REMEMBER = 'usuario-recordado';
@@ -95,6 +95,7 @@ export default function Access({ session, reload }) {
           {ACCOUNTS.map(([name, role, text, Icon]) => (
             <button key={name} type="button" aria-pressed={f.username === name && f.password === demo} onClick={() => { setError(''); setHelp(false); setF({ username: name, password: demo }); setTimeout(() => submit.current?.focus({ preventScroll: true })); }}>
               <Icon size={20} /><span><b>{role}</b><span className="muted">{text}</span></span><ChevronRight size={18} /></button>))}
+          <a href="#tienda/demo-1" className="as-client"><Store size={20} /><span><b>Ver como cliente</b><span className="muted">Así pide un kiosco desde su link</span></span><ChevronRight size={18} /></a>
         </section>}
       </main>
     </div>
