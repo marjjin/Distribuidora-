@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { api, useData, useForm, Page, Table, Modal, Field, money, day, today } from '../ui.jsx';
+import { api, useData, useForm, Page, Table, Modal, Field, Tabs, SearchBox, Add, toast, money, day, today } from '../ui.jsx';
 
 const LABEL = { pendiente: 'Pendiente', aprobado: 'Aprobado', preparado: 'Preparado', en_reparto: 'En reparto', entregado: 'Entregado', parcial: 'Parcial', rechazado: 'Rechazado', anulado: 'Anulado' };
 const NEXT = { pendiente: ['aprobado', 'Aprobar'], aprobado: ['preparado', 'Marcar preparado'], preparado: ['en_reparto', 'Enviar a reparto'] };
@@ -14,7 +14,7 @@ function NewOrder({ onClose }) {
   const price = (l) => Math.round((opts.products.find((p) => String(p.id) === l.product_id)?.price || 0) * (1 + (client?.percent || 0) / 100));
   const set = (i, k, v) => setLines(lines.map((l, n) => (n === i ? { ...l, [k]: v } : l)));
   return (
-    <Modal title="Nuevo pedido" submit="Cargar pedido" onClose={onClose} onSubmit={() => api('/orders', { ...f, items: lines })}>
+    <Modal title="Nuevo pedido" submit="Cargar pedido" done="Pedido cargado" onClose={onClose} onSubmit={() => api('/orders', { ...f, items: lines })}>
       <Field label="Cliente" required {...bind('client_id')} options={[['', 'Elegí un cliente'], ...opts.clients.map((c) => [c.id, c.name])]} />
       <Field label="Fecha de entrega" type="date" required {...bind('delivery_date')} />
       {lines.map((l, i) => (
@@ -36,7 +36,7 @@ function Delivery({ order, result, onClose }) {
   const [f, bind] = useForm({ note: '' });
   const title = { entregado: 'Confirmar entrega', parcial: 'Entrega parcial', rechazado: 'Entrega rechazada', anulado: 'Anular pedido' }[result];
   return (
-    <Modal title={`${title}, pedido #${order.id}`} submit={title} onClose={onClose}
+    <Modal title={`${title}, pedido #${order.id}`} submit={title} done="Pedido actualizado" onClose={onClose}
       onSubmit={() => api(`/orders/${order.id}/status`, { status: result, delivered: qty, note: f.note })}>
       {result === 'parcial' && order.items.map((i) => (
         <Field key={i.id} label={`${i.name} (pidió ${i.qty})`} type="number" min="0" max={i.qty} value={qty[i.id]} onChange={(v) => setQty({ ...qty, [i.id]: v })} />
@@ -52,6 +52,7 @@ export default function Orders({ user }) {
   const [modal, setModal] = useState(null);
   const [filter, setFilter] = useState('abiertos');
   const [seller, setSeller] = useState('');
+  const [q, setQ] = useState('');
   const [failure, setFailure] = useState('');
   const [users, setUsers] = useState([]);
   const can = user.permissions.pedidos === 2;
@@ -59,23 +60,25 @@ export default function Orders({ user }) {
   useEffect(() => { if (office) api('/orders/options').then((o) => setUsers(o.deliverers)); }, [office]);
   const act = async (path, body) => {
     setFailure('');
-    try { await api(path, body); } catch (e) { setFailure(e.message); }
+    try { await api(path, body); toast('Pedido actualizado'); } catch (e) { setFailure(e.message); }
     load();
   };
   const open = (s) => ['pendiente', 'aprobado', 'preparado', 'en_reparto'].includes(s);
-  const rows = (data || []).filter((o) => (filter === 'todos' || (filter === 'abiertos' ? open(o.status) : o.status === filter)) && (!seller || o.seller === seller));
+  const match = (o, k) => k === 'todos' || (k === 'abiertos' ? open(o.status) : o.status === k);
+  const base = (data || []).filter((o) => (!seller || o.seller === seller) && `${o.id} ${o.client} ${o.zone}`.toLowerCase().includes(q.toLowerCase()));
+  const rows = base.filter((o) => match(o, filter));
+  const tab = (k, label) => [k, label, k === 'todos' ? 0 : base.filter((o) => match(o, k)).length];
   const close = () => { setModal(null); load(); };
   return (
-    <Page title="Pedidos" data={data} error={error || failure} action={can && <button onClick={() => setModal({ type: 'new' })}>Nuevo pedido</button>}>
-      <div className="head filters">
-        <select aria-label="Estado" value={filter} onChange={(e) => setFilter(e.target.value)}>
-          <option value="abiertos">Abiertos</option><option value="todos">Todos</option>
-          {Object.entries(LABEL).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
-        </select>
-        <select aria-label="Vendedor" value={seller} onChange={(e) => setSeller(e.target.value)}>
+    <Page title="Pedidos" data={data} error={error || failure} action={can && <Add onClick={() => setModal({ type: 'new' })}>Nuevo pedido</Add>}>
+      <Tabs value={filter} onChange={setFilter} items={[tab('abiertos', 'Abiertos'), tab('pendiente', 'Por aprobar'), tab('aprobado', 'Por preparar'),
+        tab('preparado', 'Listos'), tab('en_reparto', 'En reparto'), tab('entregado', 'Entregados'), tab('todos', 'Todos')]} />
+      <div className="filters">
+        <SearchBox label="Buscar por cliente, zona o número" value={q} onChange={setQ} />
+        {!user.own_only && <select aria-label="Vendedor" value={seller} onChange={(e) => setSeller(e.target.value)}>
           <option value="">Todos los vendedores</option>
           {[...new Set((data || []).map((o) => o.seller))].map((s) => <option key={s}>{s}</option>)}
-        </select>
+        </select>}
       </div>
       <Table rows={rows} empty="No hay pedidos con este filtro." cols={[
         { label: 'Pedido', render: (o) => <>#{o.id}<div className="muted">{day(o.delivery_date)}</div></> },
@@ -89,7 +92,7 @@ export default function Orders({ user }) {
         { label: 'Total', num: true, render: (o) => money(o.total) },
         { label: '', render: (o) => can && <>
           {NEXT[o.status] && !(user.own_only && o.status === 'pendiente') && <button className="alt" onClick={() => act(`/orders/${o.id}/status`, { status: NEXT[o.status][0] })}>{NEXT[o.status][1]}</button>}
-          {o.status === 'en_reparto' && [['entregado', 'Entregado'], ['parcial', 'Parcial'], ['rechazado', 'Rechazado']].map(([k, v]) => <button key={k} className="link" onClick={() => setModal({ type: k, order: o })}>{v}</button>)}
+          {o.status === 'en_reparto' && [['entregado', 'Entregado'], ['parcial', 'Parcial'], ['rechazado', 'Rechazado']].map(([k, v]) => <button key={k} className={k === 'entregado' ? '' : 'alt'} onClick={() => setModal({ type: k, order: o })}>{v}</button>)}
           {office && ['pendiente', 'aprobado', 'preparado'].includes(o.status) && <button className="link" onClick={() => setModal({ type: 'anulado', order: o })}>Anular</button>}
         </> },
       ]} />

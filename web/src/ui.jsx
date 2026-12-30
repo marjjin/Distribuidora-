@@ -1,4 +1,25 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { Search, X, Check as CheckIcon, Plus } from 'lucide-react';
+
+export const toast = (text) => window.dispatchEvent(new CustomEvent('toast', { detail: text }));
+export function Toasts() {
+  const [text, setText] = useState('');
+  useEffect(() => {
+    let timer;
+    const show = (e) => { setText(e.detail); clearTimeout(timer); timer = setTimeout(() => setText(''), 3500); };
+    window.addEventListener('toast', show);
+    return () => { window.removeEventListener('toast', show); clearTimeout(timer); };
+  }, []);
+  return <div role="status" aria-live="polite">{text && <div className="toast"><CheckIcon size={16} />{text}</div>}</div>;
+}
+export const SearchBox = ({ value, onChange, label }) => (
+  <div className="search"><Search size={16} /><input type="search" aria-label={label} placeholder={label} value={value} onChange={(e) => onChange(e.target.value)} /></div>
+);
+export const Add = ({ children, ...props }) => <button {...props}><Plus size={16} />{children}</button>;
+export function Tabs({ value, onChange, items }) {
+  return <div className="tabs">{items.map(([k, label, count]) => (
+    <button key={k} type="button" aria-pressed={k === value} onClick={() => onChange(k)}>{label}{count > 0 && <span>{count}</span>}</button>))}</div>;
+}
 
 export async function api(path, body, method) {
   const res = await fetch('/api' + path, body === undefined ? {} : {
@@ -37,27 +58,28 @@ export function Table({ cols, rows, empty }) {
   return (
     <div className="table"><table>
       <thead><tr>{cols.map((c, i) => <th key={i} className={c.num ? 'num' : ''}>{c.label}</th>)}</tr></thead>
-      <tbody>{rows.map((row, n) => <tr key={row.id ?? n}>{cols.map((c, i) => <td key={i} className={c.num ? 'num' : ''}>{c.render(row)}</td>)}</tr>)}</tbody>
+      <tbody>{rows.map((row, n) => <tr key={row.id ?? n}>{cols.map((c, i) => <td key={i} data-label={c.label} className={c.num ? 'num' : c.label ? '' : 'act'}>{c.render(row)}</td>)}</tr>)}</tbody>
     </table></div>
   );
 }
-export function Modal({ title, submit, onSubmit, onClose, children }) {
+export function Modal({ title, submit, onSubmit, onClose, children, done }) {
   const ref = useRef(null);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   useEffect(() => { if (!ref.current.open) ref.current.showModal(); }, []);
   async function send(e) {
     e.preventDefault(); setBusy(true); setError('');
-    try { await onSubmit(); onClose(); }
+    try { await onSubmit(); toast(done || 'Guardado'); onClose(); }
     catch (err) { setError(err.message); setBusy(false); }
   }
   return (
     <dialog ref={ref} onClose={onClose}>
       <form onSubmit={send}>
-        <h2>{title}</h2>{children}
+        <header><h2>{title}</h2><button type="button" className="icon" aria-label="Cerrar" onClick={onClose}><X size={18} /></button></header>
+        {children}
         {error && <p className="error" role="alert">{error}</p>}
         <div className="actions">
-          <button type="button" className="alt" onClick={onClose}>Volver</button>
+          <button type="button" className="alt" onClick={onClose}>Cancelar</button>
           <button disabled={busy}>{submit}</button>
         </div>
       </form>

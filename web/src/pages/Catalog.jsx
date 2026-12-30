@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { api, useData, useForm, Page, Table, Modal, Field, Check, money, toCents, fromCents, when } from '../ui.jsx';
+import { api, useData, useForm, Page, Table, Modal, Field, Check, SearchBox, Add, money, toCents, fromCents, when } from '../ui.jsx';
 
 function ClientForm({ client, lists, user, onClose }) {
   const [f, bind, setF] = useForm(client.id ? { ...client, credit: fromCents(client.credit_limit) } : { price_list_id: lists[0]?.id, approved: 1 });
@@ -27,8 +27,8 @@ export function Clients({ user }) {
   const can = user.permissions.clientes === 2;
   const rows = (data?.clients || []).filter((c) => `${c.name} ${c.zone}`.toLowerCase().includes(q.toLowerCase()));
   return (
-    <Page title="Clientes" data={data} error={error} action={can && <button onClick={() => setEdit({})}>Nuevo cliente</button>}>
-      <div className="head filters"><input aria-label="Buscar cliente" placeholder="Buscar por nombre o zona" value={q} onChange={(e) => setQ(e.target.value)} /></div>
+    <Page title="Clientes" data={data} error={error} action={can && <Add onClick={() => setEdit({})}>Nuevo cliente</Add>}>
+      <div className="filters"><SearchBox label="Buscar por nombre o zona" value={q} onChange={setQ} /></div>
       <Table rows={rows} empty="No hay clientes para mostrar." cols={[
         { label: 'Cliente', render: (c) => <><b>{c.name}</b> {!c.approved && <span className="tag warn">Por aprobar</span>}<div className="muted">{c.address}</div></> },
         { label: 'Zona', render: (c) => c.zone }, { label: 'Teléfono', render: (c) => c.phone }, { label: 'Vendedor', render: (c) => c.seller },
@@ -69,8 +69,8 @@ export function Products({ user }) {
   const can = user.permissions.productos === 2;
   const rows = (data || []).filter((p) => `${p.name} ${p.category} ${p.sku}`.toLowerCase().includes(q.toLowerCase()));
   return (
-    <Page title="Productos" data={data} error={error} action={can && <button onClick={() => setEdit({})}>Nuevo producto</button>}>
-      <div className="head filters"><input aria-label="Buscar producto" placeholder="Buscar producto o categoría" value={q} onChange={(e) => setQ(e.target.value)} /></div>
+    <Page title="Productos" data={data} error={error} action={can && <Add onClick={() => setEdit({})}>Nuevo producto</Add>}>
+      <div className="filters"><SearchBox label="Buscar producto o categoría" value={q} onChange={setQ} /></div>
       <Table rows={rows} empty="Todavía no hay productos cargados." cols={[
         { label: 'Producto', render: (p) => <><b>{p.name}</b> {!p.active && <span className="tag bad">Pausado</span>}<div className="muted">{p.sku}</div></> },
         { label: 'Categoría', render: (p) => p.category }, { label: 'Unidad', render: (p) => p.unit },

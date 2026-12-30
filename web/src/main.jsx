@@ -4,7 +4,8 @@ import '@fontsource/ibm-plex-sans/400.css';
 import '@fontsource/ibm-plex-sans/500.css';
 import '@fontsource/ibm-plex-sans/600.css';
 import './styles.css';
-import { api, useData, useForm, Field, Modal } from './ui.jsx';
+import { House, ClipboardList, Store, Package, Boxes, Wallet, ChartColumn, Users as UsersIcon, Settings as Gear, Menu, X, KeyRound, LogOut } from 'lucide-react';
+import { api, useData, useForm, Field, Modal, Toasts } from './ui.jsx';
 import Home from './pages/Home.jsx';
 import Orders from './pages/Orders.jsx';
 import { Clients, Products, Stock } from './pages/Catalog.jsx';
@@ -75,17 +76,19 @@ function NewPassword({ reload, onClose, forced }) {
 }
 
 const PAGES = [
-  ['inicio', 'Inicio', 'pedidos', Home], ['pedidos', 'Pedidos', 'pedidos', Orders], ['clientes', 'Clientes', 'clientes', Clients],
-  ['productos', 'Productos', 'productos', Products], ['stock', 'Stock', 'stock', Stock], ['caja', 'Caja', 'caja', Cash],
-  ['estadisticas', 'Estadísticas', 'estadisticas', Stats], ['usuarios', 'Usuarios', 'usuarios', Users],
-  ['configuracion', 'Configuración', 'configuracion', Settings],
+  ['inicio', 'Inicio', 'pedidos', Home, House, ''], ['pedidos', 'Pedidos', 'pedidos', Orders, ClipboardList, ''],
+  ['clientes', 'Clientes', 'clientes', Clients, Store, ''], ['caja', 'Caja', 'caja', Cash, Wallet, ''],
+  ['productos', 'Productos', 'productos', Products, Package, 'Mercadería'], ['stock', 'Stock', 'stock', Stock, Boxes, 'Mercadería'],
+  ['estadisticas', 'Estadísticas', 'estadisticas', Stats, ChartColumn, 'Gestión'], ['usuarios', 'Usuarios', 'usuarios', Users, UsersIcon, 'Gestión'],
+  ['configuracion', 'Configuración', 'configuracion', Settings, Gear, 'Gestión'],
 ];
 
 function App() {
   const { data: session, error, load } = useData('/session');
   const [route, setRoute] = useState(location.hash.slice(1));
   const [password, setPassword] = useState(false);
-  window.onhashchange = () => setRoute(location.hash.slice(1));
+  const [menu, setMenu] = useState(false);
+  window.onhashchange = () => { setRoute(location.hash.slice(1)); window.scrollTo(0, 0); };
   if (!session) return <p style={{ padding: 24 }}>{error || 'Cargando…'}</p>;
   const { user, settings } = session;
   if (!user) return <Access session={session} reload={load} />;
@@ -94,19 +97,38 @@ function App() {
   const current = pages.find(([k]) => k === route) || pages[0];
   const View = current?.[3];
   const go = (k) => { location.hash = k; };
+  const link = ([k, label, , , Icon]) => (
+    <button key={k} aria-current={k === current[0] ? 'page' : undefined} onClick={() => { go(k); setMenu(false); }}><Icon size={18} />{label}</button>
+  );
   return (
     <div className="shell">
-      <aside>
+      <header className="top">
         <strong>{settings.business}</strong>
-        {pages.map(([k, label]) => <button key={k} aria-current={k === current[0] ? 'page' : undefined} onClick={() => go(k)}>{label}</button>)}
+        {user.demo && <span className="tag">Demo</span>}
+      </header>
+      <aside className={menu ? 'open' : ''}>
+        <div className="brand"><strong>{settings.business}</strong>
+          <button className="close" aria-label="Cerrar menú" onClick={() => setMenu(false)}><X size={18} /></button></div>
+        <nav>
+          {['', 'Mercadería', 'Gestión'].map((group) => {
+            const items = pages.filter((p) => p[5] === group);
+            return items.length > 0 && <div key={group}>{group && <p>{group}</p>}{items.map(link)}</div>;
+          })}
+        </nav>
         <div className="me">
-          <span>{user.demo ? 'Datos de ejemplo' : `${user.name}, ${user.role.toLowerCase()}`}</span><br />
-          {!user.demo && <><button onClick={() => setPassword(true)}>Contraseña</button>{' '}</>}
-          <button onClick={async () => { await api('/logout', {}); location.hash = ''; location.reload(); }}>Salir</button>
+          <div>{user.demo ? 'Datos de ejemplo' : user.name}<small>{user.role}</small></div>
+          {!user.demo && <button onClick={() => setPassword(true)}><KeyRound size={16} />Contraseña</button>}
+          <button onClick={async () => { await api('/logout', {}); location.hash = ''; location.reload(); }}><LogOut size={16} />Salir</button>
         </div>
       </aside>
+      {menu && <div className="shade" onClick={() => setMenu(false)} />}
       <main>{View ? <View key={current[0]} user={user} settings={settings} reload={load} go={go} /> : <p>Tu rol todavía no tiene secciones habilitadas.</p>}</main>
+      <nav className="bottom">
+        {pages.slice(0, 4).map(link)}
+        <button aria-expanded={menu} onClick={() => setMenu(true)}><Menu size={18} />Más</button>
+      </nav>
       {password && <NewPassword reload={load} onClose={() => setPassword(false)} />}
+      <Toasts />
     </div>
   );
 }
