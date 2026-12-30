@@ -24,7 +24,7 @@ export default function MapView({ markers = [], line, streets = true, onPick, ce
     if (line?.length > 1) L.polyline(line, { color: '#10484a', weight: 5, opacity: 0.8, dashArray: streets ? null : '6 9' }).addTo(layer.current);
     markers.forEach((k) => L.marker([k.lat, k.lng], { icon: icon(k.text, k.kind), title: k.title, keyboard: false, zIndexOffset: k.kind === 'next' ? 500 : 0 }).addTo(layer.current));
     const all = [...markers.map((k) => [k.lat, k.lng]), ...(line || [])];
-    if (all.length > 1) map.current.fitBounds(all, { padding: [28, 28] });
+    if (all.length > 1) map.current.fitBounds(all, { paddingTopLeft: [56, 28], paddingBottomRight: [28, 36] });
     else if (all.length) map.current.setView(all[0], 16);
   }, [signature]);
   return <div className="map" ref={box} role="region" aria-label="Mapa" />;

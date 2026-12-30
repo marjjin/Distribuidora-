@@ -74,7 +74,7 @@ export default function RoutePlan({ user, settings, go }) {
   const Actions = ({ s, first }) => (
     <div className="stop-actions">
       <a className="btn" href={navigateTo(s)} target="_blank" rel="noreferrer"><Navigation size={16} />Cómo llegar</a>
-      {can && s.orders.map((o) => <button key={o.id} className={first ? '' : 'soft'} onClick={() => setOrder(o)}>{s.orders.length > 1 ? `Entregar #${o.id}` : 'Registrar entrega'}</button>)}
+      {can && s.orders.map((o) => <button key={o.id} className={first ? '' : 'soft'} onClick={() => setOrder(o)}>{s.orders.length > 1 ? `Entregar #${o.id}` : 'Entregar'}</button>)}
     </div>
   );
   return (
