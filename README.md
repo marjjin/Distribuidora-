@@ -32,6 +32,8 @@ El mapa usa los mosaicos públicos de OpenStreetMap, pensados para poco uso. La 
 
 El vendedor puede activar su ubicación en Ruta: se usa como punto de salida, se envía al servicio de rutas configurado y no se guarda.
 
+**Arrancar recorrido** (en Ruta) abre la navegación paso a paso con voz. Usa el mapa vectorial de OpenFreeMap, gratuito y sin garantía de servicio; si no responde, pasa a las imágenes de OpenStreetMap. Necesita HTTPS, permiso de ubicación y la pantalla abierta: el navegador deja de informar la posición si se cambia de app. Las indicaciones giro por giro requieren `ROUTER_URL`; sin él muestra la dirección en línea recta. En la demo se puede simular el viaje.
+
 ## Pedidos por link
 
 Se activa en Configuración. Cada cliente aprobado tiene un link secreto (`/#tienda/...`) que se crea desde su ficha: muestra el catálogo con sus precios y permite enviar pedidos, que siempre entran como pendientes. Quien tenga el link puede pedir a nombre de ese cliente; se puede cambiar o desactivar en cualquier momento. En la demo los links son fijos (`demo-1`, `demo-2`...).

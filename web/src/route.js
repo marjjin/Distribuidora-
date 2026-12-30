@@ -52,15 +52,15 @@ export function meters(a, b) {
   return 12742000 * Math.asin(Math.sqrt(h));
 }
 // Sin servicio de calles: línea recta con 30% extra, a 25 km/h.
-const guess = (a, b) => { const d = meters(a, b) * 1.3; return { distance: d, duration: d / (25 / 3.6) }; };
+export const guess = (a, b) => { const d = meters(a, b) * 1.3; return { distance: d, duration: d / (25 / 3.6) }; };
 
-async function ask(url, signal) {
+export async function ask(url, signal) {
   const res = await fetch(url, { signal: AbortSignal.any([signal, AbortSignal.timeout(9000)]) });
   const data = await res.json();
   if (!res.ok || data.code !== 'Ok') throw new Error('Sin respuesta del servicio de rutas');
   return data;
 }
-const path = (points) => points.map((p) => `${p.lng.toFixed(6)},${p.lat.toFixed(6)}`).join(';');
+export const path = (points) => points.map((p) => `${p.lng.toFixed(6)},${p.lat.toFixed(6)}`).join(';');
 
 // Devuelve el orden, los tramos y el dibujo. `router` es un servidor OSRM; sin él se estima.
 export async function planRoute({ start, end, stops, first, later = [], router, signal }) {

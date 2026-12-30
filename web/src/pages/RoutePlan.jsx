@@ -1,8 +1,9 @@
 import { lazy, Suspense, useEffect, useState } from 'react';
-import { Check as Tick, ChevronLeft, ChevronRight, LocateFixed, MapPin, Maximize2, MessageCircle, Navigation } from 'lucide-react';
+import { Check as Tick, ChevronLeft, ChevronRight, LocateFixed, MapPin, Maximize2, MessageCircle, Navigation, Play } from 'lucide-react';
 import { api, useData, Page, Modal, Check, Tabs, money, today } from '../ui.jsx';
 import { whatsapp } from '../share.js';
 import { DeliveryForm } from './Delivery.jsx';
+import Navigator, { speak } from './Navigator.jsx';
 import { meters, planRoute } from '../route.js';
 
 const MapView = lazy(() => import('../Map.jsx'));
@@ -76,6 +77,7 @@ export default function RoutePlan({ user, settings, go }) {
   const [view, setView] = useState('paradas');
   const [order, setOrder] = useState(null);
   const [locate, setLocate] = useState(null);
+  const [driving, setDriving] = useState(null); // 'gps' o 'demo'
   const [now, setNow] = useState(Date.now());
   const depot = parsePoint(settings.depot);
   useEffect(() => { const t = setInterval(() => setNow(Date.now()), 30000); return () => clearInterval(t); }, []);
@@ -98,7 +100,7 @@ export default function RoutePlan({ user, settings, go }) {
 
   const out = (data || []).filter((o) => o.status === 'en_reparto');
   const people = [...new globalThis.Map(out.map((o) => [o.deliverer_id, o.deliverer]))];
-  const person = user.own_only || people.some(([id]) => id === who) ? who : people[0]?.[0];
+  const person = user.own_only || people.some(([id]) => id === who) ? who : people[0]?.[0] ?? who;
   const mine = (data || []).filter((o) => o.deliverer_id === person);
   // Varios pedidos del mismo cliente son una sola parada.
   const groups = new globalThis.Map();
@@ -141,17 +143,23 @@ export default function RoutePlan({ user, settings, go }) {
   const custom = wish.first || wish.later.length > 0;
   const message = (s) => `Hola, soy ${user.name.split(' ')[0]} de ${settings.business}. Estoy en camino con tu pedido, llego aproximadamente a las ${clock(s.eta)}.`;
   const count = all.length + done.length;
+  // La voz tiene que habilitarse con un toque: por eso habla apenas se arranca.
+  const drive = (mode) => { try { if (localStorage.getItem('voz-ruta') !== 'no') speak('Calculando el recorrido'); } catch { /* sin almacenamiento */ } setWho(person); setDriving(mode); };
 
   return (
     <Page title="Ruta" data={data} error={error} action={!user.own_only && people.length > 1 && (
       <select aria-label="Quién reparte" style={{ width: 'auto' }} value={person} onChange={(e) => { setWho(Number(e.target.value)); setPicked(null); }}>{people.map(([id, n]) => <option key={id} value={id}>{n}</option>)}</select>)}>
       {all.length === 0 ? <div className="panel finished">
         {done.length > 0 ? <><span className="ok"><Tick size={26} /></span><h2>Terminaste el reparto</h2><p className="muted">Hiciste {done.length} {done.length === 1 ? 'entrega' : 'entregas'} hoy.</p>
-          {user.own_only && user.permissions.caja > 0 && <button onClick={() => go('caja')}>Ver efectivo para rendir</button>}</>
-          : <><h2>No hay pedidos en reparto</h2><p className="muted">Cuando cargues pedidos al vehículo, acá aparece el recorrido.</p>{user.own_only && <button onClick={() => go('reparto')}>Ir a Reparto</button>}</>}
+          {!!user.own_only && user.permissions.caja > 0 && <button onClick={() => go('caja')}>Ver efectivo para rendir</button>}</>
+          : <><h2>No hay pedidos en reparto</h2><p className="muted">Cuando cargues pedidos al vehículo, acá aparece el recorrido.</p>{!!user.own_only && <button onClick={() => go('reparto')}>Ir a Reparto</button>}</>}
       </div> : <div className="planner">
         <div className="chart">
           <div className="progress"><div className="bar" aria-hidden="true"><i style={{ width: `${(done.length / count) * 100}%` }} /></div><span>{done.length} de {count} entregas</span></div>
+          {stops.length > 0 && can && (person === user.id || user.demo) && <div className="launch">
+            {person === user.id && <button className="go-drive" onClick={() => drive('gps')}><Play size={20} />Arrancar recorrido</button>}
+            {user.demo && <button className="alt" onClick={() => drive('demo')}>{person === user.id ? 'Simular' : 'Simular recorrido'}</button>}
+          </div>}
           {stops.length > 0 && <div className="departure">
             <div role="group" aria-label="Desde dónde salís"><b>Salir desde</b>
               <div className="choice">
@@ -227,6 +235,8 @@ export default function RoutePlan({ user, settings, go }) {
           </>}
         </div>
       </div>}
+      {driving && data && <Navigator stops={stops} depot={depot} back={back} wish={wish} minutes={minutes} simulate={driving === 'demo'} start={start} user={user} settings={settings} can={can}
+        onDeliver={setOrder} onClose={() => { setDriving(null); load(); }} />}
       {order && <DeliveryForm order={order} user={user} settings={settings} onClose={() => { setOrder(null); setPicked(null); if (me) setHere(me); else if (origin === 'punto') setOrigin('auto'); load(); }} />}
       {choosing && <LocationPicker title="Punto de salida" submit="Salir desde acá" done="Ruta actualizada" value={point} near={near} onSave={(p) => { setPoint(p); setOrigin('punto'); }} onClose={() => setChoosing(false)} />}
       {locate && <LocationPicker title={`Ubicación de ${locate.client}`} near={near} onSave={(p) => api(`/clients/${locate.id}/location`, p)} onClose={() => { setLocate(null); load(); }} />}
