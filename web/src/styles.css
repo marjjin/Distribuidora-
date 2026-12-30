@@ -268,3 +268,10 @@ main.entry{max-width:none;display:grid;align-content:center;justify-items:center
 .sticky-actions{position:sticky;bottom:0;display:flex;gap:8px;max-width:640px;padding:12px 0;background:linear-gradient(transparent,var(--bg) 25%)}.sticky-actions button:last-child{flex:1}
 @media(max-width:760px){.tool>button{width:100%}}
 .tool~section .group{max-width:640px}
+
+/* Compras */
+.purchase{max-width:720px}.purchase .tool{max-width:none}.purchase .search{max-width:none;margin-bottom:10px}.purchase .prices{max-width:none}
+.row>.fixed{flex:none;min-width:0}.suggest{margin-bottom:10px}.purchase .tool>button:last-child{width:100%;min-height:46px}
+.results{margin-bottom:12px}.results li{border-bottom:1px solid var(--line)}.results li:last-child{border-bottom:0}.results button{width:100%;justify-content:space-between;text-align:left;white-space:normal;background:none;border:0;color:var(--ink);font-weight:400;padding:10px 16px}.results button:hover{background:var(--bg)}.results small,.sub small{display:block;color:var(--muted)}
+.buy li{padding:14px 16px;border-bottom:1px solid var(--line)}.buy li:last-child{border-bottom:0}.buy .icon{margin:-4px -8px 0 0}.buy .row{margin-top:10px;flex-wrap:nowrap}.buy .row>*{min-width:0}.sub{text-align:right;align-self:end;padding-bottom:8px;white-space:nowrap}
+.void{opacity:.55}.moves .amount .link{display:block;margin-left:auto;min-height:0;padding:0}

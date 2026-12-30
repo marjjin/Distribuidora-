@@ -4,12 +4,13 @@ import '@fontsource/ibm-plex-sans/400.css';
 import '@fontsource/ibm-plex-sans/500.css';
 import '@fontsource/ibm-plex-sans/600.css';
 import './styles.css';
-import { TrendingUp, Route as RouteIcon, Truck, House, ClipboardList, Store, Package, Boxes, Wallet, ChartColumn, Users as UsersIcon, Settings as Gear, Menu, X, KeyRound, LogOut } from 'lucide-react';
+import { ShoppingCart, TrendingUp, Route as RouteIcon, Truck, House, ClipboardList, Store, Package, Boxes, Wallet, ChartColumn, Users as UsersIcon, Settings as Gear, Menu, X, KeyRound, LogOut } from 'lucide-react';
 import { api, useData, useForm, Field, Modal, Toasts } from './ui.jsx';
 import Access from './pages/Access.jsx';
 import Home from './pages/Home.jsx';
 import SellerHome from './pages/SellerHome.jsx';
 import Route from './pages/Delivery.jsx';
+import Purchases from './pages/Purchases.jsx';
 import Sales from './pages/Sales.jsx';
 import RoutePlan from './pages/RoutePlan.jsx';
 import Orders from './pages/Orders.jsx';
@@ -38,6 +39,7 @@ const PAGES = [
   ['ventas', 'Mis ventas', 'pedidos', Sales, TrendingUp, ''], ['pedidos', 'Pedidos', 'pedidos', Orders, ClipboardList, ''],
   ['clientes', 'Clientes', 'clientes', Clients, Store, ''], ['caja', 'Caja', 'caja', Cash, Wallet, ''],
   ['productos', 'Productos', 'productos', Products, Package, 'Mercadería'], ['stock', 'Stock', 'stock', Stock, Boxes, 'Mercadería'],
+  ['compras', 'Compras', 'compras', Purchases, ShoppingCart, 'Mercadería'],
   ['estadisticas', 'Estadísticas', 'estadisticas', Stats, ChartColumn, 'Gestión'], ['usuarios', 'Usuarios', 'usuarios', Users, UsersIcon, 'Gestión'],
   ['configuracion', 'Configuración', 'configuracion', Settings, Gear, 'Gestión'],
 ];

@@ -51,6 +51,13 @@ addColumn('users', 'commission', 'REAL NOT NULL DEFAULT 0');
 addColumn('orders', 'discount', 'REAL NOT NULL DEFAULT 0');
 addColumn('orders', 'comment', "TEXT NOT NULL DEFAULT ''");
 db.exec('CREATE TABLE IF NOT EXISTS price_updates(id INTEGER PRIMARY KEY, user_id INTEGER NOT NULL REFERENCES users(id), at TEXT NOT NULL, label TEXT NOT NULL, items TEXT NOT NULL, undone_at TEXT)');
+db.exec(`CREATE TABLE IF NOT EXISTS suppliers(id INTEGER PRIMARY KEY, name TEXT UNIQUE NOT NULL COLLATE NOCASE, phone TEXT NOT NULL DEFAULT '', note TEXT NOT NULL DEFAULT '');
+CREATE TABLE IF NOT EXISTS purchases(id INTEGER PRIMARY KEY, supplier_id INTEGER NOT NULL REFERENCES suppliers(id), user_id INTEGER NOT NULL REFERENCES users(id),
+  date TEXT NOT NULL, number TEXT NOT NULL DEFAULT '', total INTEGER NOT NULL, at TEXT NOT NULL, voided_at TEXT);
+CREATE TABLE IF NOT EXISTS purchase_items(id INTEGER PRIMARY KEY, purchase_id INTEGER NOT NULL REFERENCES purchases(id), product_id INTEGER NOT NULL REFERENCES products(id), qty INTEGER NOT NULL, cost INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS supplier_payments(id INTEGER PRIMARY KEY, supplier_id INTEGER NOT NULL REFERENCES suppliers(id), user_id INTEGER NOT NULL REFERENCES users(id),
+  amount INTEGER NOT NULL, method TEXT NOT NULL, at TEXT NOT NULL, voided_at TEXT);`);
+addColumn('products', 'supplier_id', 'INTEGER REFERENCES suppliers(id)');
 db.exec('CREATE TABLE IF NOT EXISTS visits(id INTEGER PRIMARY KEY, client_id INTEGER NOT NULL REFERENCES clients(id), user_id INTEGER NOT NULL REFERENCES users(id), reason TEXT NOT NULL, at TEXT NOT NULL)');
 
 export const all = (sql, ...p) => db.prepare(sql).all(...p);
@@ -65,7 +72,7 @@ export const now = () => new Date().toISOString();
 export const TZ = process.env.APP_TZ || 'America/Argentina/Buenos_Aires';
 export const localDay = (d = new Date()) => new Intl.DateTimeFormat('en-CA', { timeZone: TZ }).format(d);
 
-export const MODULES = ['pedidos', 'clientes', 'productos', 'stock', 'caja', 'estadisticas', 'usuarios', 'configuracion', 'costos'];
+export const MODULES = ['pedidos', 'clientes', 'productos', 'stock', 'caja', 'estadisticas', 'usuarios', 'configuracion', 'costos', 'compras'];
 const perms = (o) => JSON.stringify(Object.fromEntries(MODULES.map((m) => [m, o[m] ?? 0])));
 if (!get('SELECT 1 FROM roles')) {
   const add = (n, p, own = 0) => run('INSERT INTO roles(name,permissions,own_only,system) VALUES(?,?,?,1)', n, perms(p), own);
@@ -75,6 +82,8 @@ if (!get('SELECT 1 FROM roles')) {
   add('Cobranzas', { pedidos: 1, clientes: 1, caja: 2 });
   run('INSERT INTO price_lists(name,percent) VALUES(?,0)', 'General');
 }
+// Los módulos nuevos quedan habilitados para el administrador.
+run('UPDATE roles SET permissions=? WHERE id=1', perms(Object.fromEntries(MODULES.map((m) => [m, 2]))));
 const defaults = { business: 'Distribuidora', require_approval: '1', allow_no_stock: '0', new_client_approval: '1',
   payment_methods: 'Efectivo,Transferencia,Cheque', depot: '', max_discount: '10' };
 for (const [k, v] of Object.entries(defaults)) run('INSERT OR IGNORE INTO settings VALUES(?,?)', k, v);

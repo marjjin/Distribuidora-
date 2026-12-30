@@ -52,4 +52,13 @@ export function seed(password) {
     run("INSERT INTO payments(client_id,user_id,amount,method,at) VALUES(?,?,?,'Efectivo',?)", c, u, a, now());
   for (const c of [10, 11]) run("INSERT INTO payments(client_id,user_id,amount,method,at) SELECT client_id,2,SUM(total),'Transferencia',MAX(delivered_at) FROM orders WHERE client_id=? GROUP BY client_id", c);
   run('UPDATE users SET goal=250000000, commission=3 WHERE id IN (2,3)');
+  for (const [n, note] of [['Molinos del Litoral', 'Entrega martes y viernes'], ['Bebidas Paraná', 'Pedir antes de las 10'], ['Limpieza Norte', 'Pago a 15 días'], ['Golosinas Díaz', '']]) run('INSERT INTO suppliers(name,note) VALUES(?,?)', n, note);
+  run("UPDATE products SET supplier_id=CASE category WHEN 'Almacén' THEN 1 WHEN 'Bebidas' THEN 2 WHEN 'Limpieza' THEN 3 ELSE 4 END");
+  for (const [s, d, number, items, paid] of [[1, 16, 'A 0003-00018422', [[1, 20], [7, 15]], 1], [2, 9, 'A 0001-00005310', [[3, 40], [11, 20]], 0.5], [3, 4, 'Remito 2207', [[6, 20], [13, 10]], 0]]) {
+    const lines = items.map(([p, q]) => ({ ...get('SELECT id,cost FROM products WHERE id=?', p), q }));
+    const total = lines.reduce((x, l) => x + l.cost * l.q, 0), at = ago(d).toISOString();
+    const id = run('INSERT INTO purchases(supplier_id,user_id,date,number,total,at) VALUES(?,1,?,?,?,?)', s, localDay(ago(d)), number, total, at).lastInsertRowid;
+    for (const l of lines) run('INSERT INTO purchase_items(purchase_id,product_id,qty,cost) VALUES(?,?,?,?)', id, l.id, l.q, l.cost);
+    if (paid) run("INSERT INTO supplier_payments(supplier_id,user_id,amount,method,at) VALUES(?,1,?,'Transferencia',?)", s, Math.round(total * paid), at);
+  }
 }

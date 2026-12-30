@@ -3,7 +3,7 @@ import { MapPin } from 'lucide-react';
 import { LocationPicker, parsePoint } from './RoutePlan.jsx';
 import { api, useData, useForm, Page, Table, Modal, Field, Check, when, toCents, fromCents } from '../ui.jsx';
 
-const NAMES = { pedidos: 'Pedidos', clientes: 'Clientes', productos: 'Productos', stock: 'Stock', caja: 'Caja', estadisticas: 'Estadísticas', usuarios: 'Usuarios', configuracion: 'Configuración', costos: 'Costos y ganancia' };
+const NAMES = { pedidos: 'Pedidos', clientes: 'Clientes', productos: 'Productos', stock: 'Stock', caja: 'Caja', estadisticas: 'Estadísticas', usuarios: 'Usuarios', configuracion: 'Configuración', costos: 'Costos y ganancia', compras: 'Compras y proveedores' };
 
 function UserForm({ target, roles, onClose }) {
   const [f, bind, setF] = useForm(target.id ? { ...target, password: '', goal: fromCents(target.goal), commission: target.commission || '' } : { role_id: roles[1]?.id, active: 1 });

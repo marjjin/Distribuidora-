@@ -87,6 +87,11 @@ export function Clients({ user, settings, start, go }) {
   );
 }
 
+function SupplierField(props) {
+  const { data } = useData('/suppliers');
+  return <Field label="Proveedor" {...props} options={[['', 'Sin asignar'], ...(data || []).map((s) => [s.id, s.name])]} />;
+}
+
 function ProductForm({ product, user, onClose }) {
   const [f, bind, setF] = useForm(product.id
     ? { ...product, price: fromCents(product.price), cost: fromCents(product.cost) }
@@ -103,6 +108,7 @@ function ProductForm({ product, user, onClose }) {
         <Field label="Precio de venta" required inputMode="decimal" {...bind('price')} />
         <Field label="Stock mínimo" type="number" min="0" {...bind('min_stock')} />
       </div>
+      {user.permissions.compras === 2 && <SupplierField {...bind('supplier_id')} />}
       <Check label="Disponible para la venta" checked={f.active} onChange={(v) => setF({ ...f, active: v })} />
       {!product.id && <p className="muted">El stock inicial se carga en la sección Stock.</p>}
     </Modal>

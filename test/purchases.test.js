@@ -1,0 +1,40 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { start } from './helper.js';
+
+test('compras, costos y deuda con proveedores', async () => {
+  const { client, ok, pass, close } = await start();
+  const admin = client();
+  await ok(admin('/setup', { name: 'Admin', username: 'admin', password: pass() }));
+  for (const [name, cost, price] of [['Yerba', 100000, 150000], ['Soda', 0, 30000]]) await ok(admin('/products', { name, unit: 'caja', cost, price, min_stock: 5 }));
+  const { id: s } = await ok(admin('/suppliers', { name: 'Molino' }));
+  assert.equal((await admin('/suppliers', { name: 'molino' })).status, 409);
+  const product = async (i) => (await ok(admin('/products'))).find((p) => p.id === i);
+  const owed = async () => (await ok(admin('/suppliers')))[0].balance;
+  const buy = { supplier_id: s, items: [{ product_id: 1, qty: 10, cost: 120000 }, { product_id: 2, qty: 4, cost: 20000 }], reprice: [1, 2] };
+  for (const [bad, why] of [[{ items: [] }, 'sin productos'], [{ supplier_id: 99 }, 'proveedor inexistente'], [{ paid: 99999999, method: 'Efectivo' }, 'paga de más'], [{ paid: 1000, method: 'Trueque' }, 'medio inválido'], [{ date: '2999-01-01' }, 'fecha futura'],
+    [{ items: [{ product_id: 1, qty: 1.5, cost: 1 }] }, 'cantidad'], [{ items: [buy.items[0], buy.items[0]] }, 'repetido']]) assert.equal((await admin('/purchases', { ...buy, ...bad })).status, 400, why);
+  assert.equal((await product(1)).stock, 0, 'una compra rechazada no deja rastros'); assert.equal(await owed(), 0);
+  const first = await ok(admin('/purchases', { ...buy, paid: 280000, method: 'Efectivo' }));
+  assert.deepEqual([first.total, first.repriced], [1280000, 1]);
+  const y = await product(1), soda = await product(2);
+  assert.deepEqual([y.stock, y.cost, y.price, y.supplier], [10, 120000, 180000, 'Molino']);
+  assert.deepEqual([soda.stock, soda.cost, soda.price], [4, 20000, 30000], 'sin costo previo no se inventa un precio');
+  assert.equal(await owed(), 1000000);
+  await ok(admin(`/suppliers/${s}/payments`, { amount: 400000, method: 'Transferencia' })); assert.equal(await owed(), 600000);
+  await ok(admin('/supplier-payments/2/void', {})); assert.equal(await owed(), 1000000);
+  assert.equal((await admin('/supplier-payments/2/void', {})).status, 409);
+  await ok(admin('/stock/moves', { product_id: 1, qty: -3, reason: 'Rotura' }));
+  assert.equal((await admin('/purchases/1/void', {})).status, 400, 'ya no están todas las unidades');
+  assert.equal((await product(2)).stock, 4, 'la anulación fallida no descuenta nada');
+  await ok(admin('/stock/moves', { product_id: 1, qty: 3, reason: 'Ajuste' }));
+  await ok(admin('/purchases/1/void', {}));
+  assert.equal((await product(1)).stock, 0); assert.equal(await owed(), -280000, 'queda a favor lo pagado');
+  assert.equal((await admin('/purchases/1/void', {})).status, 409);
+  await ok(admin('/prices/1/undo', {})); assert.deepEqual([(await product(1)).cost, (await product(1)).price], [100000, 150000]);
+  const seller = client(), p = pass();
+  await ok(admin('/users', { name: 'Ana', username: 'ana', password: p, role_id: 2 })); await ok(seller('/login', { username: 'ana', password: p })); await ok(seller('/password', { password: pass() }));
+  for (const path of ['/suppliers', '/purchases', '/purchases/options', `/suppliers/${s}/account`]) assert.equal((await seller(path)).status, 403);
+  assert.equal((await seller('/purchases', buy)).status, 403); assert.equal((await ok(seller('/products')))[0].supplier, undefined);
+  close();
+});
