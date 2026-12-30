@@ -22,6 +22,10 @@ DEMO_PASSWORD='elegí-una-clave' npm run demo
 
 Desarrollo: `npm run dev` (abre en http://localhost:5173). Pruebas: `npm test`.
 
+## Demo en Vercel
+
+El despliegue en Vercel (`api/index.js`) es solo una demostración: usa una base en memoria con datos inventados, se entra sin contraseña y los cambios se pierden. No cargues datos reales. Para producción falta pasar la base a Supabase.
+
 ## Publicarlo
 
 | Variable | Para qué |

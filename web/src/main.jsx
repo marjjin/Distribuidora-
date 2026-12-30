@@ -23,12 +23,24 @@ function Access({ session, reload }) {
     catch (err) { setError(err.message); }
     setBusy(false);
   }
+  const enter = async () => {
+    try { await api('/demo', {}); await reload(); }
+    catch (err) { setError(err.message); }
+  };
   return (
     <div className="login">
       <div className="side">
         <h1>Del pedido a la caja, en un solo lugar</h1>
         <ol><li>Se toma el pedido</li><li>Se prepara en depósito</li><li>Se entrega</li><li>Se cobra y se rinde</li></ol>
       </div>
+      {session.demo ? (
+      <form onSubmit={(e) => { e.preventDefault(); enter(); }}>
+        <h1>Demostración</h1>
+        <p className="muted">Los datos son inventados y lo que cargues se borra cada tanto.</p>
+        {error && <p className="error" role="alert">{error}</p>}
+        <button>Entrar como administrador</button>
+      </form>
+      ) : (
       <form onSubmit={send}>
         <h1>{setup ? 'Crear el administrador' : 'Ingresar'}</h1>
         {setup && <>
@@ -43,6 +55,7 @@ function Access({ session, reload }) {
         <button disabled={busy}>{setup ? 'Crear cuenta' : 'Ingresar'}</button>
         {!setup && <p className="muted">¿Olvidaste tu contraseña? Pedile al administrador que te asigne una nueva.</p>}
       </form>
+      )}
     </div>
   );
 }
@@ -87,8 +100,8 @@ function App() {
         <strong>{settings.business}</strong>
         {pages.map(([k, label]) => <button key={k} aria-current={k === current[0] ? 'page' : undefined} onClick={() => go(k)}>{label}</button>)}
         <div className="me">
-          <span>{user.name}, {user.role.toLowerCase()}</span><br />
-          <button onClick={() => setPassword(true)}>Contraseña</button>{' '}
+          <span>{user.demo ? 'Datos de ejemplo' : `${user.name}, ${user.role.toLowerCase()}`}</span><br />
+          {!user.demo && <><button onClick={() => setPassword(true)}>Contraseña</button>{' '}</>}
           <button onClick={async () => { await api('/logout', {}); location.hash = ''; location.reload(); }}>Salir</button>
         </div>
       </aside>
