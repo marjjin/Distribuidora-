@@ -12,6 +12,7 @@ export function seed(password) {
     ['Galletitas surtidas x24', 'Almacén', 'caja', 15200, 19900, 25, 6], ['Lavandina 1 l x12', 'Limpieza', 'caja', 7400, 10500, 30, 5]];
   for (const [n, c, u, cost, price, st, min] of products)
     run('INSERT INTO products(name,category,unit,cost,price,stock,min_stock) VALUES(?,?,?,?,?,?,?)', n, c, u, cost * 100, price * 100, st, min);
+  run("INSERT INTO stock_moves(product_id,qty,reason,user_id,at) SELECT id,stock,'Stock inicial',1,? FROM products", now());
   const clients = [['Kiosco La Esquina', 'Centro', 'San Martín 450', 2], ['Autoservicio Don Raúl', 'Norte', 'Belgrano 1220', 3],
     ['Almacén Las Lilas', 'Sur', 'Mitre 87', 2], ['Despensa El Sol', 'Centro', 'Urquiza 310', 3]];
   for (const [n, z, a, s] of clients) run('INSERT INTO clients(name,zone,address,price_list_id,seller_id) VALUES(?,?,?,1,?)', n, z, a, s);

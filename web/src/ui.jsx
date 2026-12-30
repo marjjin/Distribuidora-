@@ -43,7 +43,7 @@ export const money = (cents) => new Intl.NumberFormat('es-AR', { style: 'currenc
 export const toCents = (v) => Math.round(Number(String(v).replace(',', '.')) * 100);
 export const fromCents = (c) => (c ? String(c / 100).replace('.', ',') : '');
 export const day = (s) => (s ? (s.length === 10 ? s.split('-').reverse().join('/') : new Date(s).toLocaleDateString('es-AR')) : '');
-export const when = (s) => new Date(s).toLocaleString('es-AR', { dateStyle: 'short', timeStyle: 'short' });
+export const when = (s) => new Date(s).toLocaleString('es-AR', { dateStyle: 'short', timeStyle: 'short', hour12: false });
 export const today = () => new Intl.DateTimeFormat('en-CA').format(new Date());
 
 export function dueDay(s) {

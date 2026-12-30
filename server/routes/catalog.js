@@ -32,6 +32,9 @@ r.put('/products/:id', need('productos', 2), (req, res) => {
   res.json({ ok: true });
 });
 
+// Stock físico del depósito: lo preparado ya se descontó; lo reservado todavía está.
+r.get('/stock', need('stock'), (req, res) => res.json(all(`SELECT p.id,p.name,p.sku,p.category,p.unit,p.active,p.stock,p.min_stock,${RESERVED} reserved
+  ${req.user.permissions.costos ? ',p.cost' : ''} FROM products p WHERE p.active=1 OR p.stock!=0 ORDER BY p.name`)));
 r.get('/stock/moves', need('stock'), (_req, res) => res.json(all(`SELECT m.*,p.name product,u.name user FROM stock_moves m
   JOIN products p ON p.id=m.product_id JOIN users u ON u.id=m.user_id ORDER BY m.id DESC LIMIT 100`)));
 r.post('/stock/moves', need('stock', 2), (req, res) => {

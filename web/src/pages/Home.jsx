@@ -11,7 +11,7 @@ export default function Home({ go, user }) {
   const todo = data ? [
     [data.late, plural(data.late.length, 'entrega atrasada', 'entregas atrasadas'), 'client', 'pedidos/atrasados', true],
     [data.newClients, plural(data.newClients.length, 'cliente por aprobar', 'clientes por aprobar'), 'name', 'clientes', can.clientes],
-    [data.low, plural(data.low.length, 'producto para reponer', 'productos para reponer'), 'name', 'productos/reponer', can.productos],
+    [data.low, plural(data.low.length, 'producto para reponer', 'productos para reponer'), 'name', can.stock ? 'stock/reponer' : 'productos/reponer', can.stock || can.productos],
   ].filter(([rows, , , , allowed]) => rows.length && allowed) : [];
   const date = new Date().toLocaleDateString('es-AR', { weekday: 'long', day: 'numeric', month: 'long' });
   return (

@@ -89,29 +89,71 @@ export function Products({ user, start }) {
   );
 }
 
-function MoveForm({ onClose }) {
-  const { data } = useData('/products');
-  const [f, bind] = useForm({ product_id: '', reason: 'Compra a proveedor' });
+function MoveForm({ products, product, onClose }) {
+  const [f, bind] = useForm({ product_id: product?.id || '', kind: 'in', qty: '', reason: 'Compra a proveedor' });
+  const chosen = products.find((p) => String(p.id) === String(f.product_id));
+  const qty = (f.kind === 'in' ? 1 : -1) * Math.abs(Number(f.qty) || 0);
   return (
-    <Modal title="Registrar movimiento" submit="Registrar movimiento" onClose={onClose} onSubmit={() => api('/stock/moves', f)}>
-      <Field label="Producto" required {...bind('product_id')} options={[['', 'Elegí un producto'], ...(data || []).map((p) => [p.id, `${p.name} (hay ${p.stock})`])]} />
-      <Field label="Cantidad (negativa para descontar)" type="number" required {...bind('qty')} />
+    <Modal title="Registrar movimiento" submit="Registrar movimiento" done="Stock actualizado" onClose={onClose}
+      onSubmit={() => api('/stock/moves', { product_id: f.product_id, qty, reason: f.reason })}>
+      <Field label="Producto" required {...bind('product_id')} options={[['', 'Elegí un producto'], ...products.map((p) => [p.id, p.name])]} />
+      <div className="row">
+        <Field label="Movimiento" {...bind('kind')} options={[['in', 'Ingreso'], ['out', 'Salida']]} />
+        <Field label="Cantidad" type="number" min="1" step="1" inputMode="numeric" required {...bind('qty')} />
+      </div>
       <Field label="Motivo" required {...bind('reason')} />
+      {chosen && <p>En depósito hay <b>{chosen.stock}</b>{qty !== 0 && <>, van a quedar <b>{chosen.stock + qty}</b></>}.</p>}
     </Modal>
   );
 }
 
-export function Stock({ user }) {
-  const { data, error, load } = useData('/stock/moves');
-  const [open, setOpen] = useState(false);
+function Moves() {
+  const { data, error } = useData('/stock/moves');
+  if (!data) return <p className="muted">{error || 'Cargando…'}</p>;
+  return <Table rows={data} empty="Todavía no hay movimientos. Registrá el primer ingreso." card={(m) => ({ title: m.product, sub: `${m.reason}, ${m.user}`,
+    right: <span className={`amount ${m.qty < 0 ? 'late' : ''}`}>{m.qty > 0 ? '+' : ''}{m.qty}</span>, note: <span className="muted">{when(m.at)}</span> })} cols={[
+    { label: 'Fecha', render: (m) => when(m.at) }, { label: 'Producto', render: (m) => m.product },
+    { label: 'Cantidad', num: true, render: (m) => <span className={m.qty < 0 ? 'late' : ''}>{m.qty > 0 ? '+' : ''}{m.qty}</span> },
+    { label: 'Motivo', render: (m) => m.reason }, { label: 'Usuario', render: (m) => m.user }]} />;
+}
+
+export function Stock({ user, start }) {
+  const { data, error, load } = useData('/stock');
+  const [view, setView] = useState(start || 'actual');
+  const [q, setQ] = useState('');
+  const [move, setMove] = useState(null);
+  const [version, setVersion] = useState(0);
+  const can = user.permissions.stock === 2;
+  const costs = !!user.permissions.costos;
+  const all = data || [];
+  const free = (p) => p.stock - p.reserved;
+  const low = (p) => p.active && free(p) <= p.min_stock;
+  const rows = all.filter((p) => (view === 'actual' || low(p)) && `${p.name} ${p.category} ${p.sku}`.toLowerCase().includes(q.toLowerCase()));
+  const edit = (p) => (can ? () => setMove({ product: p }) : null);
   return (
-    <Page title="Stock" data={data} error={error} action={user.permissions.stock === 2 && user.permissions.productos > 0 && <button onClick={() => setOpen(true)}>Registrar movimiento</button>}>
-      <Table rows={data || []} empty="Todavía no hay movimientos. Registrá el primer ingreso." card={(m) => ({ title: m.product, sub: `${m.reason}, ${m.user}`,
-        right: <span className={`amount ${m.qty < 0 ? 'late' : ''}`}>{m.qty > 0 ? '+' : ''}{m.qty}</span>, note: <span className="muted">{when(m.at)}</span> })} cols={[
-        { label: 'Fecha', render: (m) => when(m.at) }, { label: 'Producto', render: (m) => m.product },
-        { label: 'Cantidad', num: true, render: (m) => <span className={m.qty < 0 ? 'tag bad' : 'tag'}>{m.qty > 0 ? '+' : ''}{m.qty}</span> },
-        { label: 'Motivo', render: (m) => m.reason }, { label: 'Usuario', render: (m) => m.user }]} />
-      {open && <MoveForm onClose={() => { setOpen(false); load(); }} />}
+    <Page title="Stock" data={data} error={error} action={can && <Add onClick={() => setMove({})}>Movimiento</Add>}>
+      <Tabs value={view} onChange={setView} items={[['actual', 'En depósito'], ['reponer', 'Para reponer', all.filter(low).length], ['movimientos', 'Movimientos']]} />
+      {view === 'movimientos' ? <Moves key={version} /> : <>
+        {view === 'actual' && <div className="panel day">
+          <div>Productos con stock<b>{all.filter((p) => p.stock > 0).length}</b></div>
+          {costs ? <div>Valor al costo<b>{money(all.reduce((s, p) => s + Math.max(0, p.stock) * p.cost, 0))}</b></div>
+            : <div>Para reponer<b>{all.filter(low).length}</b></div>}
+        </div>}
+        <div className="filters"><SearchBox label="Buscar producto o categoría" value={q} onChange={setQ} /></div>
+        <Table rows={rows} empty={q ? 'Ningún producto coincide con la búsqueda.' : view === 'reponer' ? 'No hay productos para reponer.' : 'Todavía no hay productos cargados.'}
+          card={(p) => ({ title: p.name, open: edit(p), sub: p.reserved ? `${p.reserved} reservados, ${free(p)} disponibles` : 'Sin reservas',
+            right: <span className="amount big">{p.stock}</span>, note: low(p) ? <span className="late">Mínimo {p.min_stock}</span> : <span className="muted">{p.unit}</span> })}
+          cols={[
+            { label: 'Producto', render: (p) => <><b>{p.name}</b> {!p.active && <span className="tag bad">Pausado</span>}<div className="muted">{p.category}</div></> },
+            { label: 'Unidad', render: (p) => p.unit },
+            { label: 'En depósito', num: true, render: (p) => <b>{p.stock}</b> },
+            { label: 'Reservado', num: true, render: (p) => p.reserved },
+            { label: 'Disponible', num: true, render: (p) => <span className={low(p) ? 'late' : ''}>{free(p)}</span> },
+            { label: 'Mínimo', num: true, render: (p) => p.min_stock },
+            ...(costs ? [{ label: 'Valor al costo', num: true, render: (p) => money(Math.max(0, p.stock) * p.cost) }] : []),
+            { label: '', render: (p) => can && <button className="link" onClick={edit(p)}>Mover</button> }]} />
+      </>}
+      {move && <MoveForm products={all} product={move.product} onClose={() => { setMove(null); setVersion(version + 1); load(); }} />}
     </Page>
   );
 }

@@ -43,6 +43,9 @@ test('circuito completo y permisos', async () => {
   await ok(seller('/orders', order));
   assert.equal((await seller('/orders', { ...order, items: [{ product_id: 1, qty: 7 }] })).status, 400, 'respeta la reserva');
   assert.equal((await seller('/orders/1/status', { status: 'aprobado' })).status, 403);
+  const [line] = await ok(admin('/stock'));
+  assert.deepEqual([line.stock, line.reserved, line.cost], [10, 4, 600]);
+  assert.equal((await seller('/stock')).status, 403);
   await ok(admin('/orders/1/status', { status: 'aprobado' }));
   await ok(seller('/orders/1/status', { status: 'preparado' }));
   await ok(seller('/orders/1/status', { status: 'en_reparto' }));
