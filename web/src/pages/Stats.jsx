@@ -26,7 +26,10 @@ function Ranking({ title, rows, costs, measure = 'sales' }) {
   return (
     <section>
       <h2>{title}</h2>
-      <Table rows={all ? rows : rows.slice(0, 8)} empty="Sin entregas en este período." cols={cols} />
+      <Table rows={all ? rows : rows.slice(0, 8)} empty="Sin entregas en este período." cols={cols} card={(r) => ({ title: r.name,
+        sub: [measure !== 'units' && `${r.units} unidades`, measure !== 'sales' && `vendido ${money(r.sales)}`, costs && measure !== 'profit' && `ganancia ${money(r.profit)}`].filter(Boolean).join(', '),
+        right: <span className="amount">{measure === 'units' ? `${r.units} unidades` : money(r[measure])}</span>,
+        extra: <div className="bar"><i style={{ width: `${Math.max(3, ((r[measure] || 0) / top) * 100)}%` }} /></div> })} />
       {rows.length > 8 && <button className="link" onClick={() => setAll(!all)}>{all ? 'Ver menos' : `Ver los ${rows.length}`}</button>}
       {rows.length > 0 && <button className="link" onClick={() => download(`${title}.csv`,
         [['Nombre', 'Unidades', 'Vendido', ...(costs ? ['Ganancia'] : [])], ...rows.map((r) => [r.name, r.units, r.sales / 100, ...(costs ? [r.profit / 100] : [])])])}><Download size={14} />Exportar a Excel</button>}
@@ -41,7 +44,8 @@ export default function Stats({ user }) {
   const costs = !!user.permissions.costos;
   const t = data?.totals;
   const change = t?.previous ? Math.round((t.sales / t.previous - 1) * 100) : null;
-  const simple = (title, rows, cols, empty) => <section><h2>{title}</h2><Table rows={rows} cols={cols} empty={empty} /></section>;
+  const simple = (title, rows, cols, empty) => <section><h2>{title}</h2><Table rows={rows} cols={cols} empty={empty}
+    card={(r) => ({ title: cols[0].render(r), sub: cols.length > 2 ? cols.slice(1, -1).map((c) => <div key={c.label}>{c.label}: {c.render(r)}</div>) : cols[1].label, right: <span className="amount">{cols.at(-1).render(r)}</span> })} /></section>;
   const name = { label: 'Nombre', render: (r) => r.name };
   return (
     <Page title="Estadísticas" data={data} error={error} action={
@@ -49,7 +53,7 @@ export default function Stats({ user }) {
         <option value={7}>Últimos 7 días</option><option value={30}>Últimos 30 días</option><option value={90}>Últimos 90 días</option><option value={365}>Último año</option>
       </select>}>
       {data && <>
-        <div className="totals">
+        <div className="panel day three">
           <div>Vendido y entregado<b>{money(t.sales)}</b></div>
           <div>Pedidos entregados<b>{t.orders}</b></div>
           <div>Contra el período anterior<b>{change === null ? 'Sin datos' : `${change > 0 ? '+' : ''}${change}%`}</b></div>

@@ -42,12 +42,15 @@ export default function Cash({ user, settings }) {
     <Page title="Caja" data={data} error={error} action={<button onClick={() => setModal({ type: 'pay' })}>Registrar cobro</button>}>
       {data && <>
         <section><h2>Efectivo sin rendir</h2>
-          <Table rows={data.pending} empty="No hay efectivo pendiente de rendir." cols={[
+          <Table rows={data.pending} empty="No hay efectivo pendiente de rendir." card={(r) => ({ title: r.name, sub: money(r.amount),
+            right: can && <button className="soft" onClick={() => setModal({ type: 'settle', row: r })}>Recibir</button> })} cols={[
             { label: 'Usuario', render: (r) => r.name }, { label: 'Importe', num: true, render: (r) => money(r.amount) },
             { label: '', render: (r) => can && <button className="alt" onClick={() => setModal({ type: 'settle', row: r })}>Recibir rendición</button> }]} />
         </section>
         <section><h2>Cobros</h2>
-          <Table rows={data.payments} empty="Todavía no hay cobros." cols={[
+          <Table rows={data.payments} empty="Todavía no hay cobros." card={(p) => ({ title: p.client, sub: `${p.method}, ${p.user}`, right: <span className="amount">{money(p.amount)}</span>,
+            note: p.voided_by ? <span className="tag bad">Anulado</span> : p.settlement_id ? <span className="tag done">Rendido</span>
+              : can ? <button className="link" onClick={() => setModal({ type: 'void', row: p })}>Anular</button> : null })} cols={[
             { label: 'Fecha', render: (p) => when(p.at) }, { label: 'Cliente', render: (p) => p.client }, { label: 'Cobró', render: (p) => p.user },
             { label: 'Medio', render: (p) => p.method }, { label: 'Importe', num: true, render: (p) => money(p.amount) },
             { label: '', render: (p) => p.voided_by ? <span className="tag bad" title={p.void_reason}>Anulado</span>
@@ -55,7 +58,8 @@ export default function Cash({ user, settings }) {
               : can && <button className="link" onClick={() => setModal({ type: 'void', row: p })}>Anular</button> }]} />
         </section>
         <section><h2>Rendiciones</h2>
-          <Table rows={data.settlements} empty="Todavía no hay rendiciones." cols={[
+          <Table rows={data.settlements} empty="Todavía no hay rendiciones." card={(s) => ({ title: s.user, sub: when(s.at), right: <span className="amount">{money(s.received)}</span>,
+            note: s.received === s.expected ? <span className="muted">Sin diferencia</span> : <span className="late">Diferencia {money(s.received - s.expected)}</span> })} cols={[
             { label: 'Fecha', render: (s) => when(s.at) }, { label: 'Usuario', render: (s) => s.user },
             { label: 'Esperado', num: true, render: (s) => money(s.expected) }, { label: 'Recibido', num: true, render: (s) => money(s.received) },
             { label: 'Diferencia', num: true, render: (s) => <span className={s.received === s.expected ? '' : 'tag bad'}>{money(s.received - s.expected)}</span> }]} />

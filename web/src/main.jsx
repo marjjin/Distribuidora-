@@ -88,13 +88,14 @@ function App() {
   const [route, setRoute] = useState(location.hash.slice(1));
   const [password, setPassword] = useState(false);
   const [menu, setMenu] = useState(false);
+  const [section, detail] = route.split('/');
   window.onhashchange = () => { setRoute(location.hash.slice(1)); window.scrollTo(0, 0); };
   if (!session) return <p style={{ padding: 24 }}>{error || 'Cargando…'}</p>;
   const { user, settings } = session;
   if (!user) return <Access session={session} reload={load} />;
   if (user.must_change) return <NewPassword forced reload={load} onClose={async () => { await load(); }} />;
   const pages = PAGES.filter(([k, , m]) => user.permissions[m] && !(k === 'inicio' && user.own_only));
-  const current = pages.find(([k]) => k === route) || pages[0];
+  const current = pages.find(([k]) => k === section) || pages[0];
   const View = current?.[3];
   const go = (k) => { location.hash = k; };
   const link = ([k, label, , , Icon]) => (
@@ -103,11 +104,11 @@ function App() {
   return (
     <div className="shell">
       <header className="top">
-        <strong>{settings.business}</strong>
+        <div className="mark"><i>{settings.business[0]}</i><strong>{settings.business}</strong></div>
         {user.demo && <span className="tag">Demo</span>}
       </header>
       <aside className={menu ? 'open' : ''}>
-        <div className="brand"><strong>{settings.business}</strong>
+        <div className="brand"><div className="mark"><i>{settings.business[0]}</i><strong>{settings.business}</strong></div>
           <button className="close" aria-label="Cerrar menú" onClick={() => setMenu(false)}><X size={18} /></button></div>
         <nav>
           {['', 'Mercadería', 'Gestión'].map((group) => {
@@ -122,7 +123,7 @@ function App() {
         </div>
       </aside>
       {menu && <div className="shade" onClick={() => setMenu(false)} />}
-      <main>{View ? <View key={current[0]} user={user} settings={settings} reload={load} go={go} /> : <p>Tu rol todavía no tiene secciones habilitadas.</p>}</main>
+      <main>{View ? <View key={route} start={detail} user={user} settings={settings} reload={load} go={go} /> : <p>Tu rol todavía no tiene secciones habilitadas.</p>}</main>
       <nav className="bottom">
         {pages.slice(0, 4).map(link)}
         <button aria-expanded={menu} onClick={() => setMenu(true)}><Menu size={18} />Más</button>

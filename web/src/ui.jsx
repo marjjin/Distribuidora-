@@ -39,12 +39,20 @@ export function useData(path) {
   useEffect(() => { load(); }, [load]);
   return { data, error, load };
 }
-export const money = (cents) => new Intl.NumberFormat('es-AR', { style: 'currency', currency: 'ARS' }).format((cents || 0) / 100);
+export const money = (cents) => new Intl.NumberFormat('es-AR', { style: 'currency', currency: 'ARS', minimumFractionDigits: cents % 100 ? 2 : 0, maximumFractionDigits: 2 }).format((cents || 0) / 100);
 export const toCents = (v) => Math.round(Number(String(v).replace(',', '.')) * 100);
 export const fromCents = (c) => (c ? String(c / 100).replace('.', ',') : '');
 export const day = (s) => (s ? (s.length === 10 ? s.split('-').reverse().join('/') : new Date(s).toLocaleDateString('es-AR')) : '');
 export const when = (s) => new Date(s).toLocaleString('es-AR', { dateStyle: 'short', timeStyle: 'short' });
 export const today = () => new Intl.DateTimeFormat('en-CA').format(new Date());
+
+export function dueDay(s) {
+  const diff = Math.round((new Date(s + 'T12:00') - new Date(today() + 'T12:00')) / 864e5);
+  if (diff === 0) return 'hoy';
+  if (diff === 1) return 'mañana';
+  if (diff === -1) return 'ayer';
+  return new Date(s + 'T12:00').toLocaleDateString('es-AR', { day: 'numeric', month: 'short' });
+}
 
 export function Page({ title, action, error, data, children }) {
   return (<>
@@ -53,13 +61,35 @@ export function Page({ title, action, error, data, children }) {
     {data === undefined ? <p className="muted">{error ? '' : 'Cargando…'}</p> : children}
   </>);
 }
-export function Table({ cols, rows, empty }) {
-  if (!rows.length) return <div className="table"><div className="empty">{empty}</div></div>;
-  return (
-    <div className="table"><table>
+// En pantallas chicas cada fila se muestra como un renglón compacto definido por `card`.
+export function Table({ cols, rows, empty, card }) {
+  if (!rows.length) return <div className="panel empty">{empty}</div>;
+  return (<>
+    <div className="panel table"><table>
       <thead><tr>{cols.map((c, i) => <th key={i} className={c.num ? 'num' : ''}>{c.label}</th>)}</tr></thead>
-      <tbody>{rows.map((row, n) => <tr key={row.id ?? n}>{cols.map((c, i) => <td key={i} data-label={c.label} className={c.num ? 'num' : c.label ? '' : 'act'}>{c.render(row)}</td>)}</tr>)}</tbody>
+      <tbody>{rows.map((row, n) => <tr key={row.id ?? n}>{cols.map((c, i) => <td key={i} className={c.num ? 'num' : c.label ? '' : 'act'}>{c.render(row)}</td>)}</tr>)}</tbody>
     </table></div>
+    <ul className="panel list">{rows.map((row, n) => {
+      const c = card(row);
+      return (
+        <li key={row.id ?? n}>
+          <div className="main">{c.open ? <button className="open" onClick={c.open}>{c.title}</button> : <b>{c.title}</b>}{c.sub && <div className="muted">{c.sub}</div>}{c.extra}</div>
+          <div className="side">{c.right}{c.note && <div>{c.note}</div>}</div>
+        </li>
+      );
+    })}</ul>
+  </>);
+}
+export function Sheet({ title, onClose, children }) {
+  const ref = useRef(null);
+  useEffect(() => { if (!ref.current.open) ref.current.showModal(); }, []);
+  return (
+    <dialog ref={ref} onClose={onClose}>
+      <div className="sheet">
+        <header><h2>{title}</h2><button type="button" className="icon" aria-label="Cerrar" onClick={onClose}><X size={18} /></button></header>
+        {children}
+      </div>
+    </dialog>
   );
 }
 export function Modal({ title, submit, onSubmit, onClose, children, done }) {
@@ -74,7 +104,7 @@ export function Modal({ title, submit, onSubmit, onClose, children, done }) {
   }
   return (
     <dialog ref={ref} onClose={onClose}>
-      <form onSubmit={send}>
+      <form className="sheet" onSubmit={send}>
         <header><h2>{title}</h2><button type="button" className="icon" aria-label="Cerrar" onClick={onClose}><X size={18} /></button></header>
         {children}
         {error && <p className="error" role="alert">{error}</p>}

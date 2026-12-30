@@ -42,20 +42,21 @@ export function Users({ user }) {
     <Page title="Usuarios" data={data} error={error} action={can && <button onClick={() => setEdit({})}>Nuevo usuario</button>}>
       {data && <>
         <section>
-          <Table rows={data.users} empty="No hay usuarios." cols={[
+          <Table rows={data.users} empty="No hay usuarios." card={(u) => ({ title: u.name, open: can ? () => setEdit(u) : null, sub: `${u.username}, ${u.role.toLowerCase()}`,
+            right: <span className={u.active ? 'tag done' : 'tag bad'}>{u.active ? 'Activo' : 'Desactivado'}</span> })} cols={[
             { label: 'Nombre', render: (u) => u.name }, { label: 'Usuario', render: (u) => u.username }, { label: 'Rol', render: (u) => u.role },
             { label: 'Estado', render: (u) => <span className={u.active ? 'tag' : 'tag bad'}>{u.active ? 'Activo' : 'Desactivado'}</span> },
             { label: '', render: (u) => can && <button className="link" onClick={() => setEdit(u)}>Editar</button> }]} />
         </section>
         <section>
           <div className="head"><h2>Roles</h2>{can && <button className="alt" onClick={() => setRole({})}>Nuevo rol</button>}</div>
-          <Table rows={data.roles} empty="No hay roles." cols={[
+          <Table rows={data.roles} empty="No hay roles." card={(r) => ({ title: r.name, open: can && !r.system ? () => setRole(r) : null, sub: data.modules.filter((m) => r.permissions[m]).map((m) => NAMES[m]).join(', ') })} cols={[
             { label: 'Rol', render: (r) => r.name },
             { label: 'Puede usar', render: (r) => data.modules.filter((m) => r.permissions[m]).map((m) => NAMES[m]).join(', ') },
             { label: '', render: (r) => can && !r.system && <button className="link" onClick={() => setRole(r)}>Editar</button> }]} />
         </section>
         <section><h2>Actividad reciente</h2>
-          <Table rows={data.activity} empty="Sin actividad." cols={[
+          <Table rows={data.activity} empty="Sin actividad." card={(a) => ({ title: a.action, sub: a.name, right: <span className="muted">{when(a.at)}</span> })} cols={[
             { label: 'Fecha', render: (a) => when(a.at) }, { label: 'Usuario', render: (a) => a.name }, { label: 'Acción', render: (a) => a.action }]} />
         </section>
       </>}
@@ -91,7 +92,7 @@ export function Settings({ user, settings, reload }) {
       </section>
       <section style={{ maxWidth: 460 }}>
         <h2>Listas de precios</h2>
-        <Table rows={data?.lists || []} empty="Para ver las listas necesitás acceso a Clientes." cols={[
+        <Table rows={data?.lists || []} empty="Para ver las listas necesitás acceso a Clientes." card={(l) => ({ title: l.name, right: <span className="amount">{l.percent > 0 ? '+' : ''}{l.percent}%</span> })} cols={[
           { label: 'Lista', render: (l) => l.name }, { label: 'Ajuste sobre el precio', num: true, render: (l) => `${l.percent > 0 ? '+' : ''}${l.percent}%` }]} />
         {can && <form className="row" style={{ marginTop: 10 }} onSubmit={run(async () => { await api('/price-lists', list); setList({ name: '', percent: '' }); load(); }, 'Lista agregada')}>
           <Field label="Nombre" required {...bindList('name')} />
