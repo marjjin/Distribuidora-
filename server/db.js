@@ -1,0 +1,68 @@
+import { DatabaseSync } from 'node:sqlite';
+import { mkdirSync } from 'node:fs';
+import { dirname } from 'node:path';
+
+const file = process.env.DB_FILE || 'data/app.db';
+if (file !== ':memory:') mkdirSync(dirname(file), { recursive: true });
+export const db = new DatabaseSync(file);
+
+db.exec(`
+PRAGMA journal_mode = WAL;
+PRAGMA foreign_keys = ON;
+CREATE TABLE IF NOT EXISTS roles(id INTEGER PRIMARY KEY, name TEXT UNIQUE NOT NULL, permissions TEXT NOT NULL,
+  own_only INTEGER NOT NULL DEFAULT 0, system INTEGER NOT NULL DEFAULT 0);
+CREATE TABLE IF NOT EXISTS users(id INTEGER PRIMARY KEY, name TEXT NOT NULL, username TEXT UNIQUE NOT NULL COLLATE NOCASE,
+  pass_hash TEXT NOT NULL, role_id INTEGER NOT NULL REFERENCES roles(id), active INTEGER NOT NULL DEFAULT 1,
+  must_change INTEGER NOT NULL DEFAULT 1);
+CREATE TABLE IF NOT EXISTS sessions(token_hash TEXT PRIMARY KEY, user_id INTEGER NOT NULL REFERENCES users(id), expires INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS settings(key TEXT PRIMARY KEY, value TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS price_lists(id INTEGER PRIMARY KEY, name TEXT UNIQUE NOT NULL, percent REAL NOT NULL DEFAULT 0);
+CREATE TABLE IF NOT EXISTS products(id INTEGER PRIMARY KEY, name TEXT NOT NULL, sku TEXT, category TEXT NOT NULL DEFAULT '',
+  unit TEXT NOT NULL DEFAULT 'unidad', cost INTEGER NOT NULL DEFAULT 0, price INTEGER NOT NULL DEFAULT 0,
+  stock INTEGER NOT NULL DEFAULT 0, min_stock INTEGER NOT NULL DEFAULT 0, active INTEGER NOT NULL DEFAULT 1);
+CREATE TABLE IF NOT EXISTS clients(id INTEGER PRIMARY KEY, name TEXT NOT NULL, phone TEXT DEFAULT '', address TEXT DEFAULT '',
+  zone TEXT DEFAULT '', price_list_id INTEGER REFERENCES price_lists(id), credit_limit INTEGER NOT NULL DEFAULT 0,
+  approved INTEGER NOT NULL DEFAULT 1, seller_id INTEGER REFERENCES users(id), active INTEGER NOT NULL DEFAULT 1);
+CREATE TABLE IF NOT EXISTS orders(id INTEGER PRIMARY KEY, client_id INTEGER NOT NULL REFERENCES clients(id),
+  seller_id INTEGER NOT NULL REFERENCES users(id), deliverer_id INTEGER NOT NULL REFERENCES users(id),
+  status TEXT NOT NULL, created_at TEXT NOT NULL, delivery_date TEXT NOT NULL, total INTEGER NOT NULL,
+  delivered_at TEXT, note TEXT DEFAULT '');
+CREATE TABLE IF NOT EXISTS order_items(id INTEGER PRIMARY KEY, order_id INTEGER NOT NULL REFERENCES orders(id),
+  product_id INTEGER NOT NULL REFERENCES products(id), qty INTEGER NOT NULL, price INTEGER NOT NULL, cost INTEGER NOT NULL,
+  delivered_qty INTEGER NOT NULL DEFAULT 0);
+CREATE TABLE IF NOT EXISTS stock_moves(id INTEGER PRIMARY KEY, product_id INTEGER NOT NULL REFERENCES products(id),
+  qty INTEGER NOT NULL, reason TEXT NOT NULL, user_id INTEGER NOT NULL, order_id INTEGER, at TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS settlements(id INTEGER PRIMARY KEY, user_id INTEGER NOT NULL REFERENCES users(id),
+  expected INTEGER NOT NULL, received INTEGER NOT NULL, by_id INTEGER NOT NULL, at TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS payments(id INTEGER PRIMARY KEY, client_id INTEGER NOT NULL REFERENCES clients(id),
+  order_id INTEGER, user_id INTEGER NOT NULL REFERENCES users(id), amount INTEGER NOT NULL, method TEXT NOT NULL,
+  at TEXT NOT NULL, voided_by INTEGER, void_reason TEXT, settlement_id INTEGER);
+CREATE TABLE IF NOT EXISTS activity(id INTEGER PRIMARY KEY, user_id INTEGER, action TEXT NOT NULL, at TEXT NOT NULL);
+`);
+
+export const all = (sql, ...p) => db.prepare(sql).all(...p);
+export const get = (sql, ...p) => db.prepare(sql).get(...p);
+export const run = (sql, ...p) => db.prepare(sql).run(...p);
+export function tx(fn) {
+  db.exec('BEGIN IMMEDIATE');
+  try { const r = fn(); db.exec('COMMIT'); return r; }
+  catch (e) { db.exec('ROLLBACK'); throw e; }
+}
+export const now = () => new Date().toISOString();
+export const TZ = process.env.APP_TZ || 'America/Argentina/Buenos_Aires';
+export const localDay = (d = new Date()) => new Intl.DateTimeFormat('en-CA', { timeZone: TZ }).format(d);
+
+export const MODULES = ['pedidos', 'clientes', 'productos', 'stock', 'caja', 'estadisticas', 'usuarios', 'configuracion', 'costos'];
+const perms = (o) => JSON.stringify(Object.fromEntries(MODULES.map((m) => [m, o[m] ?? 0])));
+if (!get('SELECT 1 FROM roles')) {
+  const add = (n, p, own = 0) => run('INSERT INTO roles(name,permissions,own_only,system) VALUES(?,?,?,1)', n, perms(p), own);
+  add('Administrador', Object.fromEntries(MODULES.map((m) => [m, 2])));
+  add('Vendedor', { pedidos: 2, clientes: 2, productos: 1, caja: 1 }, 1);
+  add('Depósito', { pedidos: 2, productos: 1, stock: 2 });
+  add('Cobranzas', { pedidos: 1, clientes: 1, caja: 2 });
+  run('INSERT INTO price_lists(name,percent) VALUES(?,0)', 'General');
+}
+const defaults = { business: 'Distribuidora', require_approval: '1', allow_no_stock: '0', new_client_approval: '1',
+  payment_methods: 'Efectivo,Transferencia,Cheque' };
+for (const [k, v] of Object.entries(defaults)) run('INSERT OR IGNORE INTO settings VALUES(?,?)', k, v);
+export const settings = () => Object.fromEntries(all('SELECT * FROM settings').map((r) => [r.key, r.value]));
