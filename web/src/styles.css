@@ -259,3 +259,12 @@ main.entry{max-width:none;display:grid;align-content:center;justify-items:center
  main.entry{align-content:start;padding:30px 24px 32px;gap:26px}
 }
 @media(prefers-reduced-motion:reduce){.spin{animation-duration:3s}}
+
+/* Precios */
+.head-actions{display:flex;gap:8px}h1 .back{display:inline-flex}
+.tool{display:grid;gap:14px;padding:18px;margin-bottom:22px;max-width:640px}.tool p{margin:0}.tool>button{justify-self:start}
+.prices{max-width:640px}.prices small{display:block;font-size:13.5px;color:var(--muted)}.prices small.up{color:var(--done)}.prices small.late{color:var(--bad)}.prices .after{flex:none;text-align:right}
+.prices label:has(input:not(:checked)) span{opacity:.45}.spaced{margin:12px 0}
+.sticky-actions{position:sticky;bottom:0;display:flex;gap:8px;max-width:640px;padding:12px 0;background:linear-gradient(transparent,var(--bg) 25%)}.sticky-actions button:last-child{flex:1}
+@media(max-width:760px){.tool>button{width:100%}}
+.tool~section .group{max-width:640px}

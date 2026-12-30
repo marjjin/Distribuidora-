@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { MapPin, MessageCircle, Phone } from 'lucide-react';
+import { MapPin, MessageCircle, Percent, Phone } from 'lucide-react';
+import Prices from './Prices.jsx';
 import { Payment } from './Cash.jsx';
 import { startOrder } from './NewOrder.jsx';
 import { whatsapp } from '../share.js';
@@ -108,7 +109,11 @@ function ProductForm({ product, user, onClose }) {
   );
 }
 
-export function Products({ user, start }) {
+export function Products(props) {
+  return props.start === 'precios' && props.user.permissions.productos === 2 ? <Prices {...props} /> : <ProductList {...props} />;
+}
+
+function ProductList({ user, start, go }) {
   const { data, error, load } = useData('/products');
   const [edit, setEdit] = useState(null);
   const [q, setQ] = useState('');
@@ -117,7 +122,7 @@ export function Products({ user, start }) {
   const low = (p) => p.active && p.stock - p.reserved <= p.min_stock;
   const rows = (data || []).filter((p) => (view === 'todos' || low(p)) && `${p.name} ${p.category} ${p.sku}`.toLowerCase().includes(q.toLowerCase()));
   return (
-    <Page title="Productos" data={data} error={error} action={can && <Add onClick={() => setEdit({})}>Nuevo producto</Add>}>
+    <Page title="Productos" data={data} error={error} action={can && <div className="head-actions"><button className="alt" onClick={() => go('productos/precios')}><Percent size={16} />Precios</button><Add onClick={() => setEdit({})}>Nuevo</Add></div>}>
       <Tabs value={view} onChange={setView} items={[['todos', 'Todos'], ['reponer', 'Para reponer', (data || []).filter(low).length]]} />
       <div className="filters"><SearchBox label="Buscar producto o categoría" value={q} onChange={setQ} /></div>
       <Table rows={rows} empty="No hay productos para mostrar." card={(p) => ({ title: p.name, open: can ? () => setEdit(p) : null, sub: [p.category, p.unit].filter(Boolean).join(', '),

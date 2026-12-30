@@ -50,6 +50,7 @@ addColumn('users', 'goal', 'INTEGER NOT NULL DEFAULT 0');
 addColumn('users', 'commission', 'REAL NOT NULL DEFAULT 0');
 addColumn('orders', 'discount', 'REAL NOT NULL DEFAULT 0');
 addColumn('orders', 'comment', "TEXT NOT NULL DEFAULT ''");
+db.exec('CREATE TABLE IF NOT EXISTS price_updates(id INTEGER PRIMARY KEY, user_id INTEGER NOT NULL REFERENCES users(id), at TEXT NOT NULL, label TEXT NOT NULL, items TEXT NOT NULL, undone_at TEXT)');
 db.exec('CREATE TABLE IF NOT EXISTS visits(id INTEGER PRIMARY KEY, client_id INTEGER NOT NULL REFERENCES clients(id), user_id INTEGER NOT NULL REFERENCES users(id), reason TEXT NOT NULL, at TEXT NOT NULL)');
 
 export const all = (sql, ...p) => db.prepare(sql).all(...p);
