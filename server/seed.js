@@ -18,15 +18,16 @@ export function seed(password) {
   for (const [n, c, u, cost, price, st, min] of products)
     run('INSERT INTO products(name,category,unit,cost,price,stock,min_stock) VALUES(?,?,?,?,?,?,?)', n, c, u, cost * 100, price * 100, st, min);
   run("INSERT INTO stock_moves(product_id,qty,reason,user_id,at) SELECT id,stock,'Stock inicial',1,? FROM products", now());
-  const clients = [['Kiosco La Esquina', 'Centro', 'San Martín 450', 2], ['Autoservicio Don Raúl', 'Norte', 'Belgrano 1220', 3],
-    ['Almacén Las Lilas', 'Sur', 'Mitre 87', 2], ['Despensa El Sol', 'Centro', 'Urquiza 310', 3],
-    ['Maxikiosco Avenida', 'Centro', 'Rivadavia 905', 2], ['Almacén Doña Rosa', 'Sur', 'Sarmiento 1340', 2],
-    ['Súper Los Hermanos', 'Oeste', 'Pellegrini 2850', 2], ['Kiosco Terminal', 'Oeste', 'Córdoba 3720', 2], ['Despensa Anita', 'Sur', 'Ayacucho 2210', 2]];
+  // Negocios y numeración inventados, sobre calles reales de San Nicolás de los Arroyos.
+  const clients = [['Kiosco La Esquina', 'Centro', 'Rivadavia 450', 2], ['Autoservicio Don Raúl', 'Urquiza', 'Maipú 820', 3],
+    ['Almacén Las Lilas', '21 de Septiembre', 'La Rioja 187', 2], ['Despensa El Sol', 'Urquiza', 'San Lorenzo 310', 3],
+    ['Maxikiosco Avenida', 'Centro', 'Belgrano 105', 2], ['Almacén Doña Rosa', 'Las Flores', 'Roca 1340', 2],
+    ['Súper Los Hermanos', 'Villa María', 'Av. Falcón 850', 2], ['Kiosco El Paso', 'Oeste', 'Pte. Perón 720', 2], ['Despensa Anita', 'Don Bosco', 'Cavalli 210', 2]];
   for (const [n, z, a, s] of clients) run('INSERT INTO clients(name,zone,address,price_list_id,seller_id) VALUES(?,?,?,1,?)', n, z, a, s);
-  const places = [[-32.9462, -60.6386], [-32.9215, -60.6718], [-32.9688, -60.6452], [-32.9421, -60.6507], [-32.9517, -60.6473],
-    [-32.9596, -60.6412], [-32.9563, -60.6689], [-32.9398, -60.6702], [-32.9641, -60.6318]];
+  const places = [[-33.329848, -60.214844], [-33.340051, -60.212053], [-33.352929, -60.219923], [-33.339841, -60.206232], [-33.329869, -60.220197],
+    [-33.345918, -60.21092], [-33.353183, -60.227764], [-33.34597, -60.232044], [-33.345863, -60.204182]];
   places.forEach(([lat, lng], i) => run('UPDATE clients SET lat=?,lng=? WHERE id=?', lat, lng, i + 1));
-  run("UPDATE settings SET value='-32.9489,-60.6601' WHERE key='depot'");
+  run("UPDATE settings SET value='-33.335307,-60.227565' WHERE key='depot'");
   const ago = (d) => new Date(Date.now() - d * 864e5);
   const orders = [[1, 2, 'entregado', 26, [[1, 3], [3, 8], [2, 1]]], [3, 2, 'entregado', 17, [[4, 12], [6, 3], [7, 2]]], [2, 3, 'entregado', 15, [[1, 5], [8, 4]]],
     [1, 2, 'entregado', 12, [[1, 4], [3, 10]]], [2, 3, 'entregado', 8, [[1, 6], [5, 3]]], [3, 2, 'entregado', 3, [[4, 15], [6, 4]]],
