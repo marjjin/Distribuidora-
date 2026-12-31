@@ -10,6 +10,7 @@ import money from './routes/money.js';
 import prices from './routes/prices.js';
 import purchases from './routes/purchases.js';
 import { shop, links } from './routes/shop.js';
+import stats from './routes/stats.js';
 import sales from './routes/sales.js';
 
 export const app = express();
@@ -67,7 +68,7 @@ app.post('/api/password', (req, res) => {
   log(req.user.id, 'Cambió su contraseña');
   res.json({ ok: true });
 });
-app.use('/api', admin, catalog, orders, money, sales, prices, purchases, links);
+app.use('/api', admin, catalog, orders, money, sales, prices, purchases, links, stats);
 app.use('/api', (_req, res) => res.status(404).json({ error: 'No existe.' }));
 
 const dist = resolve('web/dist');

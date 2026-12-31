@@ -86,35 +86,4 @@ r.get('/seller', need('pedidos'), (req, res) => {
     debtors: debts.length, debt: debts.reduce((s, x) => s + x.balance, 0),
   });
 });
-
-r.get('/stats', need('estadisticas'), (req, res) => {
-  const days = [7, 30, 90, 365].includes(Number(req.query.days)) ? Number(req.query.days) : 30;
-  const from = new Date(Date.now() - days * 864e5).toISOString();
-  const prevFrom = new Date(Date.now() - 2 * days * 864e5).toISOString();
-  const own = req.user.own_only ? `AND o.seller_id=${Number(req.user.id)}` : '';
-  const costs = !!req.user.permissions.costos;
-  const base = `FROM order_items i JOIN orders o ON o.id=i.order_id JOIN products p ON p.id=i.product_id
-    JOIN clients c ON c.id=o.client_id JOIN users u ON u.id=o.seller_id
-    WHERE o.status IN ('entregado','parcial') AND o.delivered_at>=? ${own}`;
-  const group = (col) => all(`SELECT ${col} name, SUM(i.delivered_qty) units, SUM(i.delivered_qty*i.price) sales
-    ${costs ? ', SUM(i.delivered_qty*(i.price-i.cost)) profit' : ''} ${base} GROUP BY ${col} HAVING units>0 ORDER BY sales DESC`, from);
-  const totals = get(`SELECT COALESCE(SUM(i.delivered_qty*i.price),0) sales, COUNT(DISTINCT o.id) orders ${base}`, from);
-  const prev = get(`SELECT COALESCE(SUM(i.delivered_qty*i.price),0) sales ${base} AND o.delivered_at<?`, prevFrom, from);
-  const sold = Object.fromEntries(all(`SELECT i.product_id id, SUM(i.delivered_qty) u ${base} GROUP BY i.product_id`, from).map((x) => [x.id, x.u]));
-  const stock = all(`SELECT p.id,p.name,p.stock-${RESERVED} available FROM products p WHERE p.active=1`);
-  res.json({
-    totals: { ...totals, previous: prev.sales },
-    products: group('p.name'), categories: group("COALESCE(NULLIF(p.category,''),'Sin categoría')"),
-    sellers: group('u.name'), zones: group("COALESCE(NULLIF(c.zone,''),'Sin zona')"), clients: group('c.name'),
-    idle: stock.filter((p) => !sold[p.id] && p.available > 0),
-    runout: stock.filter((p) => sold[p.id]).map((p) => ({ ...p, days: Math.max(0, Math.floor(p.available / (sold[p.id] / days))) })).sort((a, b) => a.days - b.days),
-    lostClients: all(`SELECT c.name, MAX(o.created_at) last FROM clients c JOIN orders o ON o.client_id=c.id
-      WHERE o.status!='anulado' ${own} GROUP BY c.id HAVING last<? ORDER BY last`, new Date(Date.now() - 30 * 864e5).toISOString()),
-    debts: all(`SELECT * FROM (SELECT c.name, ${BALANCE} balance,
-      (SELECT MIN(delivered_at) FROM orders WHERE client_id=c.id AND status IN ('entregado','parcial')) since
-      FROM clients c ${req.user.own_only ? `WHERE c.seller_id=${Number(req.user.id)}` : ''}) WHERE balance>0 ORDER BY balance DESC`),
-    rejected: all(`SELECT o.id,c.name client,o.status,o.note FROM orders o JOIN clients c ON c.id=o.client_id
-      WHERE o.status IN ('rechazado','parcial') AND o.delivered_at>=? ${own}`, from),
-  });
-});
 export default r;

@@ -73,7 +73,8 @@ export function tx(fn) {
 }
 export const now = () => new Date().toISOString();
 export const TZ = process.env.APP_TZ || 'America/Argentina/Buenos_Aires';
-export const localDay = (d = new Date()) => new Intl.DateTimeFormat('en-CA', { timeZone: TZ }).format(d);
+const dayFormat = new Intl.DateTimeFormat('en-CA', { timeZone: TZ });
+export const localDay = (d = new Date()) => dayFormat.format(d);
 
 export const MODULES = ['pedidos', 'clientes', 'productos', 'stock', 'caja', 'estadisticas', 'usuarios', 'configuracion', 'costos', 'compras'];
 const perms = (o) => JSON.stringify(Object.fromEntries(MODULES.map((m) => [m, o[m] ?? 0])));

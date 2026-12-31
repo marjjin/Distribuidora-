@@ -1,5 +1,5 @@
 // Datos inventados para pruebas y para la demo publicada.
-import { get, run, now, localDay } from './db.js';
+import { all, get, run, tx, now, localDay } from './db.js';
 import { checkPassword } from './auth.js';
 
 export function seed(password) {
@@ -31,6 +31,7 @@ export function seed(password) {
   places.forEach(([lat, lng], i) => run('UPDATE clients SET lat=?,lng=? WHERE id=?', lat, lng, i + 1));
   run("UPDATE settings SET value='-33.335307,-60.227565' WHERE key='depot'");
   const ago = (d) => new Date(Date.now() - d * 864e5);
+  history(ago);
   const orders = [[10, 2, 'entregado', 28, [[13, 2], [15, 2]]], [10, 2, 'entregado', 19, [[13, 1], [15, 3]]], [10, 2, 'entregado', 11, [[3, 4], [15, 2]]],
     [11, 2, 'entregado', 37, [[1, 4], [7, 3]]], [11, 2, 'entregado', 23, [[1, 5], [9, 2]]],
     [1, 2, 'entregado', 26, [[1, 3], [3, 8], [2, 1]]], [3, 2, 'entregado', 17, [[4, 12], [6, 3], [7, 2]]], [2, 3, 'entregado', 15, [[1, 5], [8, 4]]],
@@ -51,7 +52,8 @@ export function seed(password) {
   for (const [c, u, a] of [[1, 2, 27800000], [3, 2, 11100000]])
     run("INSERT INTO payments(client_id,user_id,amount,method,at) VALUES(?,?,?,'Efectivo',?)", c, u, a, now());
   for (const c of [10, 11]) run("INSERT INTO payments(client_id,user_id,amount,method,at) SELECT client_id,2,SUM(total),'Transferencia',MAX(delivered_at) FROM orders WHERE client_id=? GROUP BY client_id", c);
-  run('UPDATE users SET goal=250000000, commission=3 WHERE id IN (2,3)');
+  // Meta: un 15% más que el último mes, redondeada.
+  for (const id of [2, 3]) run('UPDATE users SET commission=3,goal=(SELECT ROUND(SUM(total)*1.15/10000000)*10000000 FROM orders WHERE seller_id=? AND created_at>=?) WHERE id=?', id, ago(30).toISOString(), id);
   for (const [n, note] of [['Molinos del Litoral', 'Entrega martes y viernes'], ['Bebidas Paraná', 'Pedir antes de las 10'], ['Limpieza Norte', 'Pago a 15 días'], ['Golosinas Díaz', '']]) run('INSERT INTO suppliers(name,note) VALUES(?,?)', n, note);
   run("UPDATE products SET supplier_id=CASE category WHEN 'Almacén' THEN 1 WHEN 'Bebidas' THEN 2 WHEN 'Limpieza' THEN 3 ELSE 4 END");
   for (const [s, d, number, items, paid] of [[1, 16, 'A 0003-00018422', [[1, 20], [7, 15]], 1], [2, 9, 'A 0001-00005310', [[3, 40], [11, 20]], 0.5], [3, 4, 'Remito 2207', [[6, 20], [13, 10]], 0]]) {
@@ -64,4 +66,55 @@ export function seed(password) {
   run("UPDATE settings SET value='1' WHERE key='shop'");
   run("UPDATE clients SET token='demo-'||id");
   run("UPDATE orders SET source='cliente' WHERE id IN (SELECT MAX(id) FROM orders WHERE client_id IN (1,4) GROUP BY client_id)");
+}
+
+// Pedidos de los últimos seis meses con costumbres distintas por cliente, aumentos de precio y algunos problemas de entrega.
+function history(ago) {
+  let n = 20260;
+  const rnd = () => { n = (n * 16807) % 2147483647; return n / 2147483647; };
+  const pick = (list) => list[Math.floor(rnd() * list.length)];
+  const products = all('SELECT id,category,price,cost FROM products');
+  const popular = [1, 1, 1, 3, 3, 3, 3, 4, 4, 5, 6, 7, 7, 8, 8, 9, 10, 2, 2, 11, 12, 12, 13, 14, 15, 15];
+  // [cliente, vendedor, cada cuántos días, tamaño, desde, hasta]
+  const habits = [[1, 2, 6, 1.1, 182, 14], [2, 3, 5, 1.9, 182, 9], [3, 2, 8, 0.9, 182, 18], [4, 3, 6, 1.2, 182, 2], [5, 2, 7, 0.9, 150, 8], [6, 2, 9, 0.8, 182, 6],
+    [7, 2, 7, 1.7, 120, 3], [8, 2, 10, 0.6, 182, 5], [9, 2, 12, 0.6, 90, 7], [10, 2, 9, 0.8, 182, 36], [11, 2, 9, 1, 182, 46]];
+  const reasons = ['Local cerrado', 'Local cerrado', 'No tenía plata', 'Faltó mercadería', 'Producto dañado', 'Pidió menos'];
+  tx(() => {
+    const visits = [];
+    for (const [client, seller, every, size, from, until] of habits)
+      for (let d = from - rnd() * every; d >= until; d -= every * (0.7 + rnd() * 0.6)) visits.push([Math.round(d), client, seller, size]);
+    visits.sort((a, b) => b[0] - a[0]);
+    const cashBy = new Map();
+    for (let [d, client, seller, size] of visits) {
+      if (new Date(`${localDay(ago(d))}T12:00Z`).getUTCDay() === 0) d += 1;
+      // Los costos subieron un poco más rápido que los precios: el margen se fue achicando.
+      const months = Math.floor(d / 30), price = 0.975 ** months, cost = 0.966 ** months;
+      const season = 1 + 0.18 * Math.sin((182 - d) / 26) + (182 - d) / 900;
+      const ids = [...new Set(Array.from({ length: 2 + Math.floor(rnd() * 3) }, () => pick(popular)))];
+      const luck = rnd(), status = luck < 0.035 ? 'rechazado' : luck < 0.09 ? 'parcial' : 'entregado';
+      const late = rnd() < 0.09 ? 1 : 0, at = ago(d), promised = localDay(ago(d + late));
+      const items = ids.map((id) => {
+        const p = products.find((x) => x.id === id), qty = Math.max(1, Math.round((1 + rnd() * 5) * size * season * (p.price < 600000 ? 2 : 1)));
+        return { id, qty, price: Math.round(p.price * price / 10000) * 10000, cost: Math.round(p.cost * cost), done: status === 'rechazado' ? 0 : status === 'parcial' ? Math.floor(qty * 0.6) : qty };
+      });
+      const total = items.reduce((t, i) => t + i.done * i.price, 0), ok = status === 'parcial' && !total ? 'rechazado' : status;
+      const order = run('INSERT INTO orders(client_id,seller_id,deliverer_id,status,created_at,delivery_date,total,delivered_at,note) VALUES(?,?,?,?,?,?,?,?,?)',
+        client, seller, seller, ok, ago(d + late + 1).toISOString(), promised, total, at.toISOString(), ok === 'entregado' ? '' : pick(reasons)).lastInsertRowid;
+      for (const i of items) run('INSERT INTO order_items(order_id,product_id,qty,price,cost,delivered_qty) VALUES(?,?,?,?,?,?)', order, i.id, i.qty, i.price, i.cost, i.done);
+      // Quedan sin pagar algunas entregas viejas de dos clientes.
+      if (!total || (client === 2 && d < 44) || (client === 7 && d < 20)) continue;
+      const wait = Math.min(d, Math.round(rnd() * 9)), method = rnd() < 0.55 ? 'Efectivo' : rnd() < 0.8 ? 'Transferencia' : 'Cheque';
+      const pay = run('INSERT INTO payments(client_id,order_id,user_id,amount,method,at) VALUES(?,?,?,?,?,?)', client, order, seller, total, method, ago(d - wait).toISOString()).lastInsertRowid;
+      if (method !== 'Efectivo') continue;
+      const key = `${seller}|${Math.floor((d - wait) / 7)}`;
+      if (!cashBy.has(key)) cashBy.set(key, []);
+      cashBy.get(key).push([pay, total]);
+    }
+    // El efectivo de cada semana ya se rindió, a veces con una diferencia chica.
+    for (const [key, list] of [...cashBy].sort((a, b) => b[0].split('|')[1] - a[0].split('|')[1])) {
+      const [seller, week] = key.split('|').map(Number), expected = list.reduce((t, x) => t + x[1], 0);
+      const id = run('INSERT INTO settlements(user_id,expected,received,by_id,at) VALUES(?,?,?,1,?)', seller, expected, expected - (rnd() < 0.12 ? 150000 : 0), ago(week * 7).toISOString()).lastInsertRowid;
+      for (const [pay] of list) run('UPDATE payments SET settlement_id=? WHERE id=?', id, pay);
+    }
+  });
 }
