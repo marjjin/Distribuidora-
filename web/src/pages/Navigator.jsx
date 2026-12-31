@@ -23,8 +23,8 @@ export function speak(text) {
 }
 const readVoice = () => { try { return localStorage.getItem('voz-ruta') !== 'no'; } catch { return true; } };
 
-export default function Navigator({ stops, depot, back, wish, minutes, simulate, start, user, settings, can, onDeliver, onClose }) {
-  const [order, setOrder] = useState(null);           // ids en el orden de visita
+export default function Navigator({ stops, depot, back, wish, minutes, simulate, start, fixed, numbers, past, onOrder, user, settings, can, onDeliver, onClose }) {
+  const [order, setOrder] = useState(() => (fixed ? stops.map((s) => s.id) : null));           // ids en el orden de visita
   const [route, setRoute] = useState(null);
   const [me, setMe] = useState(null);
   const [along, setAlong] = useState(0);
@@ -38,7 +38,7 @@ export default function Navigator({ stops, depot, back, wish, minutes, simulate,
   const [status, setStatus] = useState('');
   const [fast, setFast] = useState(false);
   const [now, setNow] = useState(Date.now());
-  const ref = useRef({ along: 0, bad: 0, asked: 0 });
+  const ref = useRef({ along: 0, bad: 0, asked: 0, planned: fixed });
   const said = useRef(new Set()), firstTalk = useRef(true);
 
   const last = back && depot ? { ...depot, id: 'depot', client: 'Depósito', place: 'Fin del recorrido', orders: [] } : null;
@@ -49,6 +49,7 @@ export default function Navigator({ stops, depot, back, wish, minutes, simulate,
   }, [order, stops, last?.lat, last?.lng]);
   const target = queue[0];
   const key = queue.map((s) => `${s.id}:${s.lat},${s.lng}`).join('|');
+  if (fixed) ref.current.key ??= key;
   ref.current.queue = queue; ref.current.route = route; ref.current.target = target; ref.current.voice = voice; ref.current.fast = fast;
   const say = (text) => { if (ref.current.voice) speak(text); };
 
@@ -62,7 +63,7 @@ export default function Navigator({ stops, depot, back, wish, minutes, simulate,
         const plan = await planRoute({ start: from, end: last, stops, first: wish.first, later: wish.later, router: settings.router, signal: stop.signal });
         list = [...plan.order.map((i) => stops[i]), ...(last ? [last] : [])];
         ref.current.planned = true; ref.current.queue = list; ref.current.key = list.map((s) => `${s.id}:${s.lat},${s.lng}`).join('|');
-        setOrder(plan.order.map((i) => stops[i].id));
+        setOrder(plan.order.map((i) => stops[i].id)); onOrder(plan.order.map((i) => stops[i].id));
       }
       if (!list.length) return;
       const r = await navRoute([from, ...list], settings.router, stop.signal);
@@ -165,7 +166,8 @@ export default function Navigator({ stops, depot, back, wish, minutes, simulate,
 
   const active = useMemo(() => (route ? slice(route, along, route.legs[0].end) : []), [route, along]);
   const later = useMemo(() => (route ? slice(route, route.legs[0].end, route.cum.at(-1)) : []), [route]);
-  const pins = queue.map((s, i) => ({ lat: s.lat, lng: s.lng, text: s.id === 'depot' ? 'D' : String(i + 1), kind: s.id === 'depot' ? 'start' : i === 0 ? 'on' : '', title: s.client }));
+  const place = (s) => (s.id === 'depot' ? 'D' : String(numbers.get(s.id) ?? ''));
+  const pins = [...past, ...queue.map((s, i) => ({ lat: s.lat, lng: s.lng, text: place(s), kind: s.id === 'depot' ? 'start' : i === 0 ? 'on' : '', title: s.client }))];
   const toggleVoice = () => { const v = !voice; setVoice(v); try { localStorage.setItem('voz-ruta', v ? 'si' : 'no'); } catch { /* sin almacenamiento */ } if (v) speak('Voz activada'); else window.speechSynthesis?.cancel(); };
   const message = target && `Hola, soy ${user.name.split(' ')[0]} de ${settings.business}. Estoy en camino con tu pedido, llego aproximadamente a las ${clock(etas[0] || now)}.`;
   const Turn = ({ step, size }) => (step ? /roundabout|rotary/.test(step.type) ? <RotateCw size={size} /> : <ArrowUp size={size} style={{ rotate: `${turnAngle(step)}deg` }} /> : <Flag size={size} />);
@@ -195,14 +197,14 @@ export default function Navigator({ stops, depot, back, wish, minutes, simulate,
       <div className="nav-panel">
         {target && <>
           <div className="nav-row">
-            <div className="nav-dest"><b>{target.client}</b><span className="muted">{target.place}</span></div>
+            <div className="nav-dest"><b>{target.client}</b><span className="muted">{target.id !== 'depot' && route && `Parada ${place(target)} de ${numbers.size}. `}{target.place}</span></div>
             {!arrived && route && <div className="nav-eta"><b>{clock(etas[0])}</b><span className="muted">{mins(leg.duration * (left / Math.max(1, leg.end)))}, {metersText(left)}</span></div>}
           </div>
           {arrived && target.orders.length > 0 && <p className="muted nav-items">{target.orders.flatMap((o) => o.items.map((i) => `${i.qty} × ${i.name}`)).join(', ')}. <b>{money(target.orders.reduce((s, o) => s + o.total, 0))}</b>{target.balance > 0 && ` y debe ${money(target.balance)} de antes`}</p>}
           {arrived && target.orders.filter((o) => o.comment).map((o) => <p key={o.id} className="hint">{o.comment}</p>)}
         </>}
-        {list && <ol className="nav-list">{queue.slice(1).map((s, i) => <li key={s.id}><span className={`pin ${s.id === 'depot' ? 'start' : ''}`}>{s.id === 'depot' ? 'D' : i + 2}</span><div><b>{s.client}</b><span className="muted">{s.place}</span></div><b>{etas[i + 1] ? clock(etas[i + 1]) : ''}</b></li>)}
-          {stops.length > 1 && target?.id !== 'depot' && <li><button type="button" className="link" onClick={() => { setOrder([...queue.slice(1), target].filter((s) => s.id !== 'depot').map((s) => s.id)); setList(false); }}>Dejar {target.client} para el final</button></li>}</ol>}
+        {list && <ol className="nav-list">{queue.slice(1).map((s, i) => <li key={s.id}><span className={`pin ${s.id === 'depot' ? 'start' : ''}`}>{place(s)}</span><div><b>{s.client}</b><span className="muted">{s.place}</span></div><b>{etas[i + 1] ? clock(etas[i + 1]) : ''}</b></li>)}
+          {stops.length > 1 && target?.id !== 'depot' && <li><button type="button" className="link" onClick={() => { const ids = [...queue.slice(1), target].filter((s) => s.id !== 'depot').map((s) => s.id); setOrder(ids); onOrder(ids); setList(false); }}>Dejar {target.client} para el final</button></li>}</ol>}
         <div className="nav-actions">
           <button type="button" className="alt" aria-label="Terminar la navegación" onClick={onClose}><X size={20} /></button>
           {queue.length > 1 && <button type="button" className="alt nav-more" aria-expanded={list} onClick={() => setList(!list)}>{list ? <ChevronDown size={18} /> : <ChevronUp size={18} />}Próximos ({queue.length - 1})</button>}

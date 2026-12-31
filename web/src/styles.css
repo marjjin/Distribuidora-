@@ -341,3 +341,4 @@ main.entry{max-width:none;display:grid;align-content:center;justify-items:center
 .canvas .tagname,.canvas .corner{paint-order:stroke;stroke:#fff;stroke-width:4px;stroke-linejoin:round}.canvas .corner{font-weight:600}
 @media(min-width:1121px){.kpis:has(>:nth-child(6)){grid-template-columns:repeat(6,1fr)}.kpis>div{padding:14px}.kpis b{font-size:21px}}
 @media(min-width:761px) and (max-width:1120px){.kpis{grid-template-columns:repeat(3,1fr)}}
+.pin.past{position:relative;scale:.9}.pin.past::after{content:"✓";position:absolute;right:-7px;top:-7px;display:grid;place-items:center;width:16px;height:16px;border-radius:50%;background:#2c6e49;color:#fff;font-size:10px;line-height:1}

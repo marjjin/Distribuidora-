@@ -4,7 +4,7 @@ import { api, useData, Page, Modal, Check, Tabs, money, today } from '../ui.jsx'
 import { whatsapp } from '../share.js';
 import { DeliveryForm } from './Delivery.jsx';
 import Navigator, { speak } from './Navigator.jsx';
-import { meters, planRoute } from '../route.js';
+import { meters, planRoute, reorder, syncVisits, visitNumbers } from '../route.js';
 
 const MapView = lazy(() => import('../Map.jsx'));
 const Map = (props) => <Suspense fallback={<div className="map" />}><MapView {...props} /></Suspense>;
@@ -44,6 +44,14 @@ function useDaily(name, initial) {
   return [value, set];
 }
 
+// Orden del día de cada repartidor: sobrevive a cerrar el navegador.
+function useTrips() {
+  const [value, set] = useState(() => { try { return JSON.parse(localStorage.getItem('recorrido')) || {}; } catch { return {}; } });
+  useEffect(() => { try { localStorage.setItem('recorrido', JSON.stringify(value)); } catch { /* sin almacenamiento */ } }, [value]);
+  const trips = value.day === today() ? value : {};
+  return [trips, (id, change) => set((v) => { const base = v.day === today() ? v : { day: today() }; return { ...base, [id]: { visits: [], rev: 0, ...base[id], ...change(base[id] || { visits: [], rev: 0 }) } }; })];
+}
+
 function Load({ orders, name }) {
   const [ready, setReady] = useDaily(`carga-${name}`, []);
   const goods = new globalThis.Map();
@@ -77,6 +85,7 @@ export default function RoutePlan({ user, settings, go }) {
   const [view, setView] = useState('paradas');
   const [order, setOrder] = useState(null);
   const [locate, setLocate] = useState(null);
+  const [trips, setTrip] = useTrips();
   const [driving, setDriving] = useState(null); // 'gps' o 'demo'
   const [now, setNow] = useState(Date.now());
   const depot = parsePoint(settings.depot);
@@ -109,20 +118,34 @@ export default function RoutePlan({ user, settings, go }) {
     groups.get(o.client_id).orders.push(o);
   });
   const all = [...groups.values()];
-  const stops = all.filter((s) => s.lat != null), lost = all.filter((s) => s.lat == null);
+  const located = all.filter((s) => s.lat != null), lost = all.filter((s) => s.lat == null);
   const done = mine.filter((o) => o.delivered_at && localDay(o.delivered_at) === today()).sort((a, b) => b.delivered_at.localeCompare(a.delivered_at));
   const last = done.find((o) => o.lat != null);
+  // Una vez que se empezó, el orden y los números quedan fijos hasta que alguien pida otro orden.
+  const trip = trips[person] || { visits: [], rev: 0 };
+  const visits = syncVisits(trip.visits, located.map((s) => s.id), [...new Set(done.filter((o) => o.lat != null).map((o) => o.client_id).reverse())]);
+  const numbers = visitNumbers(visits);
+  const started = visits.some((v) => v.state === 'done') || !!trip.going;
+  const fixed = started && trip.visits.length > 0 && !trip.free;
+  const stops = fixed ? visits.filter((v) => v.state === 'open').map((v) => groups.get(v.id)) : located;
+  const rethink = () => { setPicked(null); setTrip(person, (x) => ({ free: true, rev: x.rev + 1 })); };
+  const keepOrder = (ids) => setTrip(person, (x) => ({ visits: reorder(visits, ids), going: true, free: false, rev: x.rev + 1 }));
   // Se sale de la ubicación actual, de la última entrega de hoy o del depósito.
   const chosen = origin === 'punto' ? point : null;
   const start = here || chosen || (last ? { lat: last.lat, lng: last.lng } : depot);
   const from = here ? 'donde estás' : chosen ? 'el punto elegido' : last ? last.client : depot ? 'el depósito' : 'la primera parada';
-  const key = JSON.stringify([start, stops.map((s) => [s.id, s.lat, s.lng]), back, depot, wish]);
+  const key = JSON.stringify([start, located.map((s) => [s.id, s.lat, s.lng]), back, depot, wish, person, trip.rev]);
   useEffect(() => {
     setPlan(null);
     if (!stops.length) return;
     const stop = new AbortController();
-    planRoute({ start, end: back ? depot : null, stops, first: wish.first, later: wish.later, router: settings.router, signal: stop.signal })
-      .then((p) => setPlan({ ...p, stops: p.order.map((i) => stops[i]) }), () => {});
+    planRoute({ start, end: back ? depot : null, stops, first: wish.first, later: wish.later, fixed, router: settings.router, signal: stop.signal })
+      .then((p) => {
+        const sorted = p.order.map((i) => stops[i]);
+        setPlan({ ...p, stops: sorted });
+        // Mientras se busca el GPS el orden es provisorio.
+        if (fixed) setTrip(person, () => ({ visits })); else if (!tracking || here) setTrip(person, () => ({ visits: reorder(visits, sorted.map((s) => s.id)), free: false }));
+      }, () => {});
     return () => stop.abort();
   }, [key]);
 
@@ -131,7 +154,7 @@ export default function RoutePlan({ user, settings, go }) {
 
   // Hora estimada: manejo acumulado más el tiempo que lleva cada entrega.
   let t = now;
-  const route = (plan?.stops || []).map((s, i) => { t += (plan.legs[i]?.duration || 0) * 1000 + (i ? minutes * 60000 : 0); return { ...s, eta: t, leg: plan.legs[i], n: i + 1 }; });
+  const route = (plan?.stops || []).map((s, i) => { t += (plan.legs[i]?.duration || 0) * 1000 + (i ? minutes * 60000 : 0); return { ...s, eta: t, leg: plan.legs[i], n: numbers.get(s.id) }; });
   const finish = route.length ? t + minutes * 60000 + (back && depot ? plan.legs.at(-1).duration * 1000 : 0) : null;
   const at = Math.max(0, route.findIndex((s) => s.id === picked));
   const current = route[at];
@@ -163,20 +186,20 @@ export default function RoutePlan({ user, settings, go }) {
           {stops.length > 0 && <div className="departure">
             <div role="group" aria-label="Desde dónde salís"><b>Salir desde</b>
               <div className="choice">
-                <button type="button" aria-pressed={origin === 'auto'} onClick={() => { setMsg(''); setOrigin('auto'); }}>{last ? 'Última entrega' : depot ? 'Depósito' : 'Automático'}</button>
-                <button type="button" aria-pressed={tracking} onClick={() => setOrigin('gps')}>Donde estoy</button>
+                <button type="button" aria-pressed={origin === 'auto'} onClick={() => { setMsg(''); setOrigin('auto'); rethink(); }}>{last ? 'Última entrega' : depot ? 'Depósito' : 'Automático'}</button>
+                <button type="button" aria-pressed={tracking} onClick={() => { setOrigin('gps'); rethink(); }}>Donde estoy</button>
                 <button type="button" aria-pressed={origin === 'punto'} onClick={() => setChoosing(true)}>Elegir punto</button>
               </div>
             </div>
-            {depot && <Check label="Volver al depósito al terminar" checked={back} onChange={setBack} />}
+            {depot && <Check label="Volver al depósito al terminar" checked={back} onChange={(v) => { setBack(v); rethink(); }} />}
             {msg && <p className="muted" role="status">{msg}</p>}
           </div>}
           {stops.length > 0 && <div className="map-frame">
             <Map line={plan?.line} streets={plan?.streets} me={me} focus={focus} fit={fit} onSelect={(id) => { const i = route.findIndex((s) => s.id === id); if (i >= 0) show(i); }}
               markers={[...(depot ? [{ ...depot, text: 'D', kind: 'start', title: 'Depósito' }] : []),
                 ...(chosen ? [{ ...chosen, text: 'S', kind: 'start', title: 'Salida' }] : []),
-                ...done.filter((o) => o.lat != null && !groups.has(o.client_id)).map((o) => ({ lat: o.lat, lng: o.lng, text: '✓', kind: 'past', title: `${o.client}, terminada` })),
-                ...(route.length ? route : stops).map((s, i) => ({ id: s.id, lat: s.lat, lng: s.lng, text: route.length ? String(i + 1) : '', kind: route.length && i === at ? 'on' : '', title: s.client }))]} />
+                ...done.filter((o) => o.lat != null && !groups.has(o.client_id)).map((o) => ({ lat: o.lat, lng: o.lng, text: numbers.get(o.client_id) || '', kind: 'past', title: `${o.client}, terminada` })),
+                ...(route.length ? route : stops).map((s, i) => ({ id: s.id, lat: s.lat, lng: s.lng, text: started || route.length ? String(numbers.get(s.id)) : '', kind: route.length && i === at ? 'on' : '', title: s.client }))]} />
             <div className="map-tools">
               <button type="button" aria-pressed={tracking} aria-label={me ? 'Centrar en mi ubicación' : 'Usar mi ubicación'} title="Mi ubicación" onClick={() => { if (me) setFocus({ ...me }); else setOrigin('gps'); }}><LocateFixed size={19} /></button>
               <button type="button" aria-label="Ver todo el recorrido" title="Ver todo" onClick={() => setFit(fit + 1)}><Maximize2 size={18} /></button>
@@ -184,7 +207,7 @@ export default function RoutePlan({ user, settings, go }) {
           </div>}
           {current ? <div className={`current ${arrived ? 'arrived' : ''}`}>
             <div className="current-head">
-              <span className="muted">{arrived ? 'Llegaste a la parada' : at === 0 ? 'Próxima parada' : `Parada ${current.n} de ${route.length}`}</span>
+              <span className="muted">{arrived ? 'Llegaste a la parada' : at === 0 ? `Próxima: parada ${current.n} de ${visits.length}` : `Parada ${current.n} de ${visits.length}`}</span>
               <span className="arrows"><button type="button" className="icon" aria-label="Parada anterior" disabled={at === 0} onClick={() => show(at - 1)}><ChevronLeft size={20} /></button>
                 <button type="button" className="icon" aria-label="Parada siguiente" disabled={at === route.length - 1} onClick={() => show(at + 1)}><ChevronRight size={20} /></button></span>
             </div>
@@ -197,7 +220,7 @@ export default function RoutePlan({ user, settings, go }) {
               <a className="btn" href={whatsapp(current.phone, message(current))} target="_blank" rel="noreferrer"><MessageCircle size={16} />Avisar</a>
               {can && current.orders.map((o) => <button key={o.id} onClick={() => setOrder(o)}>{current.orders.length > 1 ? `Entregar #${o.id}` : 'Entregar'}</button>)}
             </div>
-          </div> : stops.length > 0 && <div className="current"><p className="muted">Calculando la mejor ruta…</p></div>}
+          </div> : stops.length > 0 && <div className="current"><p className="muted">{fixed ? 'Actualizando el recorrido…' : 'Calculando la mejor ruta…'}</p></div>}
         </div>
         <div className="route-list">
           {finish && <div className="panel day three">
@@ -207,19 +230,19 @@ export default function RoutePlan({ user, settings, go }) {
           {view === 'carga' && <Load key={person} name={person} orders={mine.filter((o) => o.status === 'en_reparto')} />}
           {view === 'ajustes' && <div className="panel settings">
             <label>Tiempo en cada parada<select value={minutes} onChange={(e) => setMinutes(Number(e.target.value))}>{[5, 10, 15, 20, 30].map((x) => <option key={x} value={x}>{x} minutos</option>)}</select></label>
-            {custom && <button className="alt" onClick={() => setWish({ first: null, later: [] })}>Volver al orden más rápido</button>}
+            {custom && <button className="alt" onClick={() => { setWish({ first: null, later: [] }); rethink(); }}>Volver al orden más rápido</button>}
             <p className="muted">{plan?.streets === false ? 'Distancias y tiempos aproximados.' : 'Calculado por calles, sin contar el tránsito.'} {settings.router ? 'Al activar tu ubicación, se envía junto con las paradas al servicio que calcula la ruta. No queda guardada en el sistema.' : 'Tu ubicación no se guarda en el sistema.'}</p>
           </div>}
           {view === 'paradas' && <>
-            {route.length > 0 && <p className="muted">{custom ? 'Orden ajustado a mano' : 'El orden más rápido'}, saliendo desde {from}.{custom && <button className="link" onClick={() => setWish({ first: null, later: [] })}>Deshacer</button>}</p>}
+            {route.length > 0 && <p className="muted">{fixed ? 'Recorrido en marcha: el orden y los números no cambian al entregar.' : `${custom ? 'Orden ajustado a mano' : 'El orden más rápido'}, saliendo desde ${from}.`}{custom ? <button className="link" onClick={() => { setWish({ first: null, later: [] }); rethink(); }}>Deshacer</button> : fixed && route.length > 1 && <button className="link" onClick={rethink}>Recalcular el orden</button>}</p>}
             {route.length > 0 && <ol className="panel steps">{route.map((s, i) => (
               <li key={s.id} className={i === at ? 'on' : ''}>
                 <span className="pin">{s.n}</span>
                 <div>
                   <div className="stop"><div><button className="open" onClick={() => { show(i); if (innerWidth < 1121) window.scrollTo({ top: 0, behavior: 'smooth' }); }}>{s.client}</button><span className="muted">{s.place}</span></div><div className="eta"><b>{clock(s.eta)}</b><span className="muted">{s.leg ? km(s.leg.distance) : ''}</span></div></div>
                   {route.length > 1 && <div className="order-by">
-                    {i > 0 && <button className="link" onClick={() => { setPicked(null); setWish({ first: s.id, later: wish.later.filter((x) => x !== s.id) }); }}>Ir primero</button>}
-                    {!wish.later.includes(s.id) ? i < route.length - 1 && <button className="link" onClick={() => { setPicked(null); setWish({ first: wish.first === s.id ? null : wish.first, later: [...wish.later, s.id] }); }}>Dejar para el final</button>
+                    {i > 0 && <button className="link" onClick={() => { rethink(); setWish({ first: s.id, later: wish.later.filter((x) => x !== s.id) }); }}>Ir primero</button>}
+                    {!wish.later.includes(s.id) ? i < route.length - 1 && <button className="link" onClick={() => { rethink(); setWish({ first: wish.first === s.id ? null : wish.first, later: [...wish.later, s.id] }); }}>Dejar para el final</button>
                       : <span className="tag">Al final</span>}
                     {wish.first === s.id && <span className="tag">Elegida primero</span>}
                   </div>}
@@ -230,15 +253,16 @@ export default function RoutePlan({ user, settings, go }) {
                 {can && <div className="stop-actions"><button className="soft" onClick={() => setLocate(s)}><MapPin size={16} />Marcar en el mapa</button></div>}</li>)}</ul>
             </section>}
             {done.length > 0 && <section><h2>Terminadas</h2>
-              <ul className="panel stops">{done.map((o) => <li key={o.id}><div className="stop"><div><b>{o.client}</b><span className="muted">{{ entregado: 'Entregado', parcial: 'Entrega parcial', rechazado: 'Rechazado' }[o.status]} a las {clock(new Date(o.delivered_at))}</span></div><span className="amount">{money(o.total)}</span></div></li>)}</ul>
+              <ul className="panel stops">{done.map((o) => <li key={o.id}><div className="stop"><div><b>{o.client}</b><span className="muted">{numbers.has(o.client_id) && !groups.has(o.client_id) && `Parada ${numbers.get(o.client_id)}. `}{{ entregado: 'Entregado', parcial: 'Entrega parcial', rechazado: 'Rechazado' }[o.status]} a las {clock(new Date(o.delivered_at))}</span></div><span className="amount">{money(o.total)}</span></div></li>)}</ul>
             </section>}
           </>}
         </div>
       </div>}
-      {driving && data && <Navigator stops={stops} depot={depot} back={back} wish={wish} minutes={minutes} simulate={driving === 'demo'} start={start} user={user} settings={settings} can={can}
+      {driving && data && <Navigator stops={stops} fixed={fixed} numbers={numbers} onOrder={keepOrder}
+        past={done.filter((o) => o.lat != null && !groups.has(o.client_id)).map((o) => ({ lat: o.lat, lng: o.lng, text: String(numbers.get(o.client_id)), kind: 'past', title: `${o.client}, terminada` }))} depot={depot} back={back} wish={wish} minutes={minutes} simulate={driving === 'demo'} start={start} user={user} settings={settings} can={can}
         onDeliver={setOrder} onClose={() => { setDriving(null); load(); }} />}
       {order && <DeliveryForm order={order} user={user} settings={settings} onClose={() => { setOrder(null); setPicked(null); if (me) setHere(me); else if (origin === 'punto') setOrigin('auto'); load(); }} />}
-      {choosing && <LocationPicker title="Punto de salida" submit="Salir desde acá" done="Ruta actualizada" value={point} near={near} onSave={(p) => { setPoint(p); setOrigin('punto'); }} onClose={() => setChoosing(false)} />}
+      {choosing && <LocationPicker title="Punto de salida" submit="Salir desde acá" done="Ruta actualizada" value={point} near={near} onSave={(p) => { setPoint(p); setOrigin('punto'); rethink(); }} onClose={() => setChoosing(false)} />}
       {locate && <LocationPicker title={`Ubicación de ${locate.client}`} near={near} onSave={(p) => api(`/clients/${locate.id}/location`, p)} onClose={() => { setLocate(null); load(); }} />}
     </Page>
   );

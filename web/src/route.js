@@ -62,12 +62,13 @@ export async function ask(url, signal) {
 }
 export const path = (points) => points.map((p) => `${p.lng.toFixed(6)},${p.lat.toFixed(6)}`).join(';');
 
-// Devuelve el orden, los tramos y el dibujo. `router` es un servidor OSRM; sin él se estima.
-export async function planRoute({ start, end, stops, first, later = [], router, signal }) {
+// Devuelve el orden, los tramos y el dibujo. Con `fixed` respeta el orden recibido. `router` es un servidor OSRM; sin él se estima.
+export async function planRoute({ start, end, stops, first, later = [], fixed = false, router, signal }) {
   const points = [...(start ? [start] : []), ...stops, ...(end ? [end] : [])];
   let times = points.map((a) => points.map((b) => guess(a, b).duration));
   let streets = false;
-  if (router && points.length > 1) {
+  if (fixed) streets = !!router && points.length > 1;
+  else if (router && points.length > 1) {
     try {
       const t = await ask(`${router}/table/v1/driving/${path(points)}?annotations=duration`, signal);
       if (t.durations.flat().every(Number.isFinite)) { times = t.durations; streets = true; }
@@ -83,7 +84,7 @@ export async function planRoute({ start, end, stops, first, later = [], router, 
   m.forEach((row, i) => row.forEach((_, j) => {
     if (j && ((f && i === 0 && j !== f) || (isLater(i) && !isLater(j)))) row[j] += NO;
   }));
-  const order = bestOrder(m, end && full.slice(0, n).map((r) => r[n])).map((i) => i - 1);
+  const order = fixed ? stops.map((_, i) => i) : bestOrder(m, end && full.slice(0, n).map((r) => r[n])).map((i) => i - 1);
   const sequence = [...(start ? [start] : []), ...order.map((i) => stops[i]), ...(end ? [end] : [])];
   let legs = sequence.slice(1).map((p, i) => guess(sequence[i], p));
   let line = sequence.map((p) => [p.lat, p.lng]);
@@ -97,3 +98,24 @@ export async function planRoute({ start, end, stops, first, later = [], router, 
   const sum = (k) => legs.reduce((s, l) => s + l[k], 0);
   return { order, legs: start ? legs : [null, ...legs], line, streets, distance: sum('distance'), duration: sum('duration') };
 }
+
+// Recorrido del día: cada visita guarda su lugar, así el número no cambia al entregar.
+// `saved` son visitas { id, state: 'open' | 'done' | 'off' }; `pending` y `done` son clientes según el servidor.
+export function syncVisits(saved, pending, done) {
+  const open = new Set(pending), closed = new Set(done), seen = new Set(), known = new Set();
+  let list = saved.map(({ id, state }) => {
+    known.add(id);
+    // Si el servidor ya no tiene esa entrega, la parada vuelve a estar pendiente.
+    if (state === 'done' && closed.has(id)) return { id, state };
+    if (open.has(id) && !seen.has(id)) { seen.add(id); return { id, state: 'open' }; }
+    return { id, state: closed.has(id) && !open.has(id) ? 'done' : 'off' };
+  });
+  // Una parada anulada deja su lugar vacío solo si ya se empezó a repartir.
+  if (!list.some((v) => v.state === 'done')) list = list.filter((v) => v.state !== 'off');
+  const extra = done.filter((id) => !known.has(id) && !open.has(id)).map((id) => ({ id, state: 'done' }));
+  // Lo que se carga sobre la marcha va al final.
+  return [...(saved.length ? list : []), ...extra, ...pending.filter((id) => !seen.has(id)).map((id) => ({ id, state: 'open' }))];
+}
+// Orden nuevo para lo que falta: lo entregado queda adelante.
+export const reorder = (visits, ids) => [...visits.filter((v) => v.state === 'done'), ...ids.map((id) => ({ id, state: 'open' }))];
+export const visitNumbers = (visits) => new Map(visits.map((v, i) => [v.id, i + 1]));
