@@ -1,8 +1,9 @@
-import { useState } from 'react';
+import { createContext, useContext, useState } from 'react';
 import { ArrowDownRight, ArrowUpRight, ChartColumn, ChevronRight, CircleAlert, CircleCheck, Download, Info, Table2 } from 'lucide-react';
 import { useData, Page, Tabs, Table, money, day } from '../ui.jsx';
 import { Bars, Columns, Heat, Lines, Scatter, Spark, Split, compact, percent } from '../charts.jsx';
 import { insights } from '../insights.js';
+import { workbook } from '../excel.js';
 
 const MAIN = '#00897b', SECOND = '#c8641b', PAST = '#a7b4b5';
 const PERIOD = { 7: '7 días', 30: '30 días', 91: '3 meses', 182: '6 meses', 364: '12 meses' };
@@ -12,22 +13,17 @@ const number = (n) => n.toLocaleString('es-AR', { maximumFractionDigits: 1 });
 const change = (a, b) => (b ? a / b - 1 : null);
 const signed = (x) => (x == null ? '–' : Math.abs(x) < 0.005 ? '0%' : `${x > 0 ? '+' : ''}${percent(x)}`);
 
-// CSV con ; y coma decimal para que Excel en español lo abra bien. Las fórmulas se neutralizan.
-function download(name, cols, rows) {
-  const cell = (v) => {
-    let s = typeof v === 'number' ? String(v).replace('.', ',') : String(v ?? '');
-    if (typeof v !== 'number' && /^[=+\-@]/.test(s)) s = `'${s}`;
-    return `"${s.replaceAll('"', '""')}"`;
-  };
-  const csv = [cols.map((c) => c.label), ...rows.map((r) => cols.map((c) => { const v = r[c.key]; return c.type === 'money' ? (v ?? 0) / 100 : c.type === 'percent' ? (v == null ? '' : Math.round(v * 1000) / 10) : v; }))].map((r) => r.map(cell).join(';')).join('\r\n');
+const About = createContext('');
+function download(title, about, { cols, rows }) {
   const a = document.createElement('a');
-  a.href = URL.createObjectURL(new Blob(['\ufeff' + csv], { type: 'text/csv' }));
-  a.download = `${name}.csv`; a.click(); URL.revokeObjectURL(a.href);
+  a.href = URL.createObjectURL(new Blob([workbook({ title, about, cols, rows })], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }));
+  a.download = `${title}.xlsx`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 10000);
 }
 const FORMAT = { money, percent: (v) => percent(v, 1), change: signed, date: day, number: (v) => (v == null ? '–' : number(v)) };
 
 // Todo gráfico tiene su tabla con los mismos datos, y se puede bajar a Excel.
-function Card({ title, hint, table, wide, children }) {
+function Card({ title, hint, table, about, wide, children }) {
+  const base = useContext(About);
   const [raw, setRaw] = useState(false);
   const show = (c, r) => (FORMAT[c.type] ? FORMAT[c.type](r[c.key]) : r[c.key]);
   const [first, ...rest] = table?.cols || [];
@@ -36,7 +32,7 @@ function Card({ title, hint, table, wide, children }) {
       <header><div><h2>{title}</h2>{hint && <p className="muted">{hint}</p>}</div>
         {table?.rows.length > 0 && <div className="chart-tools">
           <button type="button" className="icon" aria-pressed={raw} aria-label={raw ? `Ver el gráfico de ${title}` : `Ver la tabla de ${title}`} title={raw ? 'Ver gráfico' : 'Ver tabla'} onClick={() => setRaw(!raw)}>{raw ? <ChartColumn size={18} /> : <Table2 size={18} />}</button>
-          <button type="button" className="icon" aria-label={`Bajar ${title} a Excel`} title="Bajar a Excel" onClick={() => download(title, table.cols, table.rows)}><Download size={18} /></button></div>}</header>
+          <button type="button" className="icon" aria-label={`Bajar ${title} a Excel`} title="Bajar a Excel" onClick={() => download(title, about || base, table)}><Download size={18} /></button></div>}</header>
       {raw ? <div className="raw"><Table rows={table.rows} empty="Sin datos." cols={table.cols.map((c) => ({ label: c.label, num: !!c.type && c.type !== 'date', render: (r) => show(c, r) }))}
         card={(r) => ({ title: show(first, r), sub: rest.slice(1).map((c) => <div key={c.key}>{c.label}: {show(c, r)}</div>), right: rest[0] && <span className="amount">{show(rest[0], r)}</span> })} /></div> : children}
     </section>
@@ -52,7 +48,7 @@ function Kpi({ label, value, delta, points, spark, note }) {
 }
 const TONE = { good: CircleCheck, bad: CircleAlert, flat: Info };
 
-export default function Stats({ user }) {
+export default function Stats({ user, settings }) {
   const [days, setDays] = useState(91);
   const [seller, setSeller] = useState('');
   const [view, setView] = useState('resumen');
@@ -63,15 +59,19 @@ export default function Stats({ user }) {
   const unit = d && (d.size === 1 ? 'por día' : d.size === 7 ? 'por semana' : 'cada 4 semanas');
   const costs = d?.costs, cash = d?.cash;
   const group = (list) => list.filter((x) => x.sales).map((x) => ({ ...x, change: change(x.sales, x.before) }));
-  const groupCols = (name) => [{ key: 'name', label: name }, { key: 'sales', label: 'Vendido', type: 'money' }, { key: 'units', label: 'Unidades', type: 'number' }, { key: 'orders', label: 'Pedidos', type: 'number' },
-    ...(costs ? [{ key: 'profit', label: 'Ganancia', type: 'money' }, { key: 'margin', label: 'Margen', type: 'percent' }] : []), ...(old ? [{ key: 'change', label: 'Cambio', type: 'change' }] : [])];
+  // Un pedido puede llevar varios productos: sumar esa columna contaría pedidos repetidos.
+  const groupCols = (name) => [{ key: 'name', label: name }, { key: 'sales', label: 'Vendido', type: 'money', total: 'sum' }, { key: 'units', label: 'Unidades', type: 'number', total: 'sum' }, { key: 'orders', label: 'Pedidos', type: 'number', total: ['Producto', 'Categoría'].includes(name) ? null : 'sum' },
+    ...(costs ? [{ key: 'profit', label: 'Ganancia', type: 'money', total: 'sum' }, { key: 'margin', label: 'Margen', type: 'percent', total: ['profit', 'sales'] }] : []), ...(old ? [{ key: 'change', label: 'Cambio', type: 'change' }] : [])];
   const ranking = (title, hint, list, name) => <Card title={title} hint={hint} table={{ cols: groupCols(name), rows: group(list) }}><Bars limit={6} format={compact} rows={group(list).map((x) => ({ name: x.name, value: x.sales, note: [`${percent(x.sales / now.sales)} del total`, old && x.change != null && `${signed(x.change)} contra antes`].filter(Boolean).join(', ') }))} /></Card>;
   const moved = (list) => list.map((x) => ({ name: x.name, value: x.sales - x.before })).filter((x) => x.value).sort((a, b) => Math.abs(b.value) - Math.abs(a.value)).slice(0, 6).sort((a, b) => b.value - a.value);
   const metric = { sales: ['Plata', compact], units: ['Unidades', number], profit: ['Ganancia', compact] };
+  // Segunda línea de cada Excel: de quién es, de cuándo y qué filtro tenía.
+  const who = d && (d.people.find((p) => String(p.id) === seller)?.name || (user.own_only ? user.name : 'todos los vendedores'));
+  const about = d ? `${settings.business}. Entregas del ${day(d.from)} al ${day(d.to)}, ${who}.` : '';
   const said = d ? insights(d, compact) : [];
 
   return (
-    <Page title="Estadísticas" data={d} error={error}>
+    <About.Provider value={about}><Page title="Estadísticas" data={d} error={error}>
       <div className="stat-filters">
         <div className="choice" role="group" aria-label="Período">{Object.entries(PERIOD).map(([k, t]) => <button key={k} type="button" aria-pressed={String(days) === k} onClick={() => setDays(Number(k))}>{t}</button>)}</div>
         {d?.people.length > 1 && <select aria-label="Vendedor" value={seller} onChange={(e) => setSeller(e.target.value)}><option value="">Todos los vendedores</option>{d.people.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select>}
@@ -90,7 +90,7 @@ export default function Stats({ user }) {
 
         {view === 'resumen' && <div className="board">
           {said.length > 0 && <section className="panel chart-card wide"><header><h2>Qué dicen los números</h2></header><ul className="findings">{said.map((s) => { const Icon = TONE[s.tone]; return <li key={s.text} className={s.tone}><Icon size={18} />{s.tab === 'resumen' ? <span>{s.text}</span> : <button type="button" onClick={() => { setView(s.tab); }}>{s.text}<ChevronRight size={16} /></button>}</li>; })}</ul></section>}
-          <Card wide title="Cómo vienen las ventas" hint={`Vendido ${unit}`} table={{ cols: [{ key: 'full', label: 'Período' }, { key: 'sales', label: 'Vendido', type: 'money' }, ...(old ? [{ key: 'before', label: 'Período anterior', type: 'money' }] : []), { key: 'orders', label: 'Pedidos', type: 'number' }], rows }}>
+          <Card wide title="Cómo vienen las ventas" hint={`Vendido ${unit}`} table={{ cols: [{ key: 'full', label: 'Período' }, { key: 'sales', label: 'Vendido', type: 'money', total: 'sum' }, ...(old ? [{ key: 'before', label: 'Período anterior', type: 'money', total: 'sum' }] : []), { key: 'orders', label: 'Pedidos', type: 'number', total: 'sum' }], rows }}>
             <Lines label="Ventas en el tiempo" rows={rows} format={compact} series={[{ key: 'sales', name: 'Este período', color: MAIN, wash: true, format: money }, { key: 'before', name: 'Período anterior', color: PAST, format: money }]} /></Card>
           {old && <Card title="De dónde viene el cambio" hint="Clientes que más sumaron o restaron contra el período anterior" table={{ cols: [{ key: 'name', label: 'Cliente' }, { key: 'value', label: 'Diferencia', type: 'money' }], rows: moved(d.clients) }}><Bars diverging format={compact} rows={moved(d.clients)} /></Card>}
           {days >= 30 && <Card title="Qué días se vende más" hint="Promedio entregado por cada día de la semana" table={{ cols: [{ key: 'full', label: 'Día' }, { key: 'sales', label: 'Promedio vendido', type: 'money' }, { key: 'orders', label: 'Pedidos por día', type: 'number' }], rows: d.weekday.map((x) => ({ ...x, full: FULL[x.day] })) }}>
@@ -107,35 +107,35 @@ export default function Stats({ user }) {
             <div className="choice metric" role="group" aria-label="Ordenar por">{Object.entries(metric).filter(([k]) => k !== 'profit' || costs).map(([k, [t]]) => <button key={k} type="button" aria-pressed={by === k} onClick={() => setBy(k)}>{t}</button>)}</div>
             <Bars limit={6} format={metric[by][1]} rows={d.products.filter((p) => p.units).sort((a, b) => b[by] - a[by]).map((p) => ({ name: p.name, value: p[by], note: old && p.before ? `${signed(change(p.sales, p.before))} en ventas contra antes` : undefined }))} /></Card>
           {ranking('Categorías', 'Qué parte de la venta hace cada una', d.categories, 'Categoría')}
-          {costs && <Card wide title="Cuánto te queda de cada venta" hint={`Margen ${unit}: ganancia dividida por lo vendido`} table={{ cols: [{ key: 'full', label: 'Período' }, { key: 'margin', label: 'Margen', type: 'percent' }, { key: 'profit', label: 'Ganancia', type: 'money' }], rows }}>
+          {costs && <Card wide title="Cuánto te queda de cada venta" hint={`Margen ${unit}: ganancia dividida por lo vendido`} table={{ cols: [{ key: 'full', label: 'Período' }, { key: 'margin', label: 'Margen', type: 'percent', total: ['profit', 'sales'] }, { key: 'profit', label: 'Ganancia', type: 'money', total: 'sum' }, { key: 'sales', label: 'Vendido', type: 'money', total: 'sum' }], rows }}>
             <Lines label="Margen en el tiempo" zero={false} rows={rows} format={(v) => percent(v, 1)} series={[{ key: 'margin', name: 'Margen', color: MAIN }]} note="El eje no empieza en cero, para que se vean cambios chicos." /></Card>}
         </div>}
 
         {view === 'clientes' && <div className="board">
-          {d.rhythm.rows.length > 0 && <Card wide title="Quién compra seguido y quién se está enfriando" hint="Compras por semana de los clientes más importantes, últimas 12 semanas" table={{ cols: [{ key: 'name', label: 'Cliente' }, { key: 'total', label: 'Total', type: 'money' }, { key: 'active', label: 'Semanas con compra', type: 'number' }], rows: d.rhythm.rows.map((r) => ({ ...r, active: r.weeks.filter(Boolean).length })) }}>
+          {d.rhythm.rows.length > 0 && <Card wide title="Quién compra seguido y quién se está enfriando" about={`${settings.business}. Entregas de 12 semanas desde el ${day(d.rhythm.from)}, ${who}.`} hint="Compras por semana de los clientes más importantes, últimas 12 semanas" table={{ cols: [{ key: 'name', label: 'Cliente' }, { key: 'total', label: 'Total', type: 'money', total: 'sum' }, { key: 'active', label: 'Semanas con compra', type: 'number' }], rows: d.rhythm.rows.map((r) => ({ ...r, active: r.weeks.filter(Boolean).length })) }}>
             <Heat rows={d.rhythm.rows} format={money} columns={Array.from({ length: 12 }, (_, i) => short(new Date(new Date(`${d.rhythm.from}T12:00`).getTime() + i * 7 * 864e5).toLocaleDateString('en-CA')))} /></Card>}
           {ranking('Mejores clientes', 'Quiénes sostienen la venta', d.clients, 'Cliente')}
-          {d.debt && <Card title="Cuánto te deben y hace cuánto" hint={d.debt.total ? `${money(d.debt.total)} en total, al día de hoy` : 'Al día de hoy'} table={{ cols: [{ key: 'name', label: 'Cliente' }, { key: 'balance', label: 'Debe', type: 'money' }, { key: 'days', label: 'Días de la entrega más vieja', type: 'number' }], rows: d.debt.clients }}>
+          {d.debt && <Card title="Cuánto te deben y hace cuánto" about={`${settings.business}. Deuda al ${day(d.to)}, ${who}.`} hint={d.debt.total ? `${money(d.debt.total)} en total, al día de hoy` : 'Al día de hoy'} table={{ cols: [{ key: 'name', label: 'Cliente' }, { key: 'balance', label: 'Debe', type: 'money', total: 'sum' }, { key: 'days', label: 'Días de la entrega más vieja', type: 'number' }], rows: d.debt.clients }}>
             {d.debt.total ? <><Split format={compact} parts={d.debt.buckets.map((b, i) => ({ name: b.name, value: b.amount, color: ['#a9cfcd', '#6caeab', '#2f8583', '#0c5654'][i], ink: i < 2 ? '#172124' : '#fff' }))} />
               <h3>A quién cobrarle primero</h3><Bars limit={5} format={compact} rows={d.debt.clients.map((c) => ({ name: c.name, value: c.balance, note: c.days ? `La entrega más vieja es de hace ${c.days} ${c.days === 1 ? 'día' : 'días'}` : 'Entregado hoy' }))} /></> : <p className="muted">Nadie debe dinero.</p>}</Card>}
-          {cash && <Card wide title="Lo que vendés contra lo que cobrás" hint={`Entregado y cobrado ${unit}`} table={{ cols: [{ key: 'full', label: 'Período' }, { key: 'sales', label: 'Vendido', type: 'money' }, { key: 'collected', label: 'Cobrado', type: 'money' }], rows }}>
+          {cash && <Card wide title="Lo que vendés contra lo que cobrás" hint={`Entregado y cobrado ${unit}`} table={{ cols: [{ key: 'full', label: 'Período' }, { key: 'sales', label: 'Vendido', type: 'money', total: 'sum' }, { key: 'collected', label: 'Cobrado', type: 'money', total: 'sum' }], rows }}>
             <Lines label="Vendido y cobrado" rows={rows} format={compact} series={[{ key: 'sales', name: 'Vendido', color: MAIN, format: money }, { key: 'collected', name: 'Cobrado', color: SECOND, format: money }]} /></Card>}
           <section className="panel chart-card wide"><header><div><h2>Clientes que no compran hace más de 30 días</h2></div></header>
             {d.lost.length ? <ul className="plain">{d.lost.map((c) => <li key={c.name}><span>{c.name}</span><span className="muted">Último pedido {day(c.last)}</span></li>)}</ul> : <p className="muted">Todos compraron en el último mes.</p>}</section>
         </div>}
 
         {view === 'operacion' && <div className="board">
-          <Card title="Cómo salen las entregas" hint={`${number(d.delivery.total)} entregas en el período`} table={{ cols: [{ key: 'id', label: 'Pedido' }, { key: 'client', label: 'Cliente' }, { key: 'status', label: 'Resultado' }, { key: 'note', label: 'Motivo' }, { key: 'date', label: 'Fecha', type: 'date' }], rows: d.delivery.problems }}>
+          <Card title="Cómo salen las entregas" hint={`${number(d.delivery.total)} entregas en el período`} table={{ cols: [{ key: 'id', label: 'Pedido' }, { key: 'client', label: 'Cliente' }, { key: 'status', label: 'Resultado' }, { key: 'note', label: 'Motivo' }, { key: 'date', label: 'Fecha', type: 'date' }], rows: d.delivery.problems.map((x) => ({ ...x, status: x.status[0].toUpperCase() + x.status.slice(1) })) }}>
             <Split format={number} parts={[{ name: 'Completas', value: d.delivery.total - d.delivery.partial - d.delivery.rejected, color: '#00897b' }, { name: 'Parciales', value: d.delivery.partial, color: '#e3b15c', ink: '#172124' }, { name: 'Rechazadas', value: d.delivery.rejected, color: '#a3302a' }]} />
             <p className="figure"><b>{percent(1 - d.delivery.late / Math.max(1, d.delivery.total - d.delivery.rejected))}</b> llegó en la fecha acordada{d.delivery.late > 0 && ` (${d.delivery.late} ${d.delivery.late === 1 ? 'tarde' : 'tardes'})`.replace('tardes', 'tarde')}</p></Card>
-          <Card title="Por qué fallan" hint="Motivos de entregas parciales o rechazadas" table={{ cols: [{ key: 'name', label: 'Motivo' }, { key: 'count', label: 'Veces', type: 'number' }], rows: d.delivery.reasons }}><Bars format={number} empty="No hubo entregas con problemas." rows={d.delivery.reasons.map((x) => ({ name: x.name, value: x.count }))} /></Card>
-          <Card title="Para cuántos días alcanza el stock" hint="Al ritmo de venta de este período" table={{ cols: [{ key: 'name', label: 'Producto' }, { key: 'days', label: 'Días', type: 'number' }, { key: 'available', label: 'Disponible', type: 'number' }, { key: 'sold', label: 'Vendido', type: 'number' }], rows: d.stock.filter((p) => p.days !== null) }}>
+          <Card title="Por qué fallan" hint="Motivos de entregas parciales o rechazadas" table={{ cols: [{ key: 'name', label: 'Motivo' }, { key: 'count', label: 'Veces', type: 'number', total: 'sum' }], rows: d.delivery.reasons }}><Bars format={number} empty="No hubo entregas con problemas." rows={d.delivery.reasons.map((x) => ({ name: x.name, value: x.count }))} /></Card>
+          <Card title="Para cuántos días alcanza el stock" about={`${settings.business}. Stock al ${day(d.to)}; lo vendido es del ${day(d.from)} al ${day(d.to)}.`} hint="Al ritmo de venta de este período" table={{ cols: [{ key: 'name', label: 'Producto' }, { key: 'days', label: 'Días', type: 'number' }, { key: 'available', label: 'Disponible', type: 'number' }, { key: 'sold', label: 'Vendido', type: 'number' }], rows: d.stock.filter((p) => p.days !== null) }}>
             <Bars limit={10} format={(v) => `${number(v)} ${v === 1 ? 'día' : 'días'}`} target={{ value: 7, name: 'Una semana' }} rows={d.stock.filter((p) => p.days !== null).map((p) => ({ name: p.name, value: p.days, alert: p.days < 7 }))} /></Card>
-          {costs ? <Card title="Dónde está la plata del depósito" hint={`${money(d.stock.reduce((s, p) => s + p.value, 0))} en mercadería, al costo`} table={{ cols: [{ key: 'name', label: 'Producto' }, { key: 'value', label: 'Valor al costo', type: 'money' }, { key: 'stock', label: 'En depósito', type: 'number' }, { key: 'sold', label: 'Vendido', type: 'number' }], rows: d.stock.filter((p) => p.value).sort((a, b) => b.value - a.value) }}>
+          {costs ? <Card title="Dónde está la plata del depósito" about={`${settings.business}. Stock al ${day(d.to)}; lo vendido es del ${day(d.from)} al ${day(d.to)}.`} hint={`${money(d.stock.reduce((s, p) => s + p.value, 0))} en mercadería, al costo`} table={{ cols: [{ key: 'name', label: 'Producto' }, { key: 'value', label: 'Valor al costo', type: 'money', total: 'sum' }, { key: 'stock', label: 'En depósito', type: 'number' }, { key: 'sold', label: 'Vendido', type: 'number' }], rows: d.stock.filter((p) => p.value).sort((a, b) => b.value - a.value) }}>
             <Bars limit={10} format={compact} rows={d.stock.filter((p) => p.value).sort((a, b) => b.value - a.value).map((p) => ({ name: p.name, value: p.value, alert: !p.sold, note: p.sold ? undefined : 'No se vendió en el período' }))} /></Card>
             : <Card title="Productos sin movimiento" hint="Tienen stock y no se vendieron en el período"><Bars format={number} empty="Todo lo que tiene stock se vendió." rows={d.stock.filter((p) => p.stock > 0 && !p.sold).map((p) => ({ name: p.name, value: p.stock }))} /></Card>}
         </div>}
       </>)}
-    </Page>
+    </Page></About.Provider>
   );
 }
