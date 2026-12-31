@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { MessageCircle, Plus, Wand2, X } from 'lucide-react';
-import { api, useData, useForm, Page, Tabs, Table, Modal, Sheet, Field, SearchBox, Add, toast, money, toCents, fromCents, day, today } from '../ui.jsx';
+import { api, useData, useForm, Page, Tabs, Table, Modal, Sheet, Field, SearchBox, Add, toast, money, toCents, fromCents, day, today, Skeleton } from '../ui.jsx';
 import { whatsapp } from '../share.js';
 import { Back } from './Prices.jsx';
 
@@ -52,7 +52,7 @@ function NewPurchase({ user, settings, go }) {
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   useEffect(() => { try { sessionStorage.removeItem(PRESET); } catch { /* sin almacenamiento */ } }, []);
-  if (!data) return <p className="muted">{loadError || 'Cargando…'}</p>;
+  if (!data) return loadError ? <p className="error" role="alert">{loadError}</p> : <Skeleton kind="form" />;
   const by = (id) => data.products.find((p) => p.id === id);
   const add = (list) => { setError(''); setLines((x) => [...x, ...list.filter((l) => !x.some((y) => y.id === l.id))]); };
   const set = (id, k, v) => { setError(''); setLines(lines.map((l) => (l.id === id ? { ...l, [k]: v } : l))); };

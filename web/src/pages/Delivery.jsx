@@ -44,7 +44,7 @@ const Choice = ({ label, value, onChange, items }) => (
 );
 
 export default function Route({ user, settings, go }) {
-  const { data, error, load } = useData('/orders');
+  const { data, error, load } = useData('/orders?calle=1');
   const [order, setOrder] = useState(null);
   const [failure, setFailure] = useState('');
   const [busy, setBusy] = useState(false);

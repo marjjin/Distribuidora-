@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { api, useData, useForm, Page, Modal, Field, Tabs, SearchBox, Add, Sheet, toast, money, dueDay, today } from '../ui.jsx';
+import { api, useData, useForm, Page, Modal, Field, Tabs, SearchBox, Add, Sheet, toast, money, dueDay, today, get, useMore } from '../ui.jsx';
 import { MessageCircle } from 'lucide-react';
 import NewOrder, { startEdit } from './NewOrder.jsx';
 import { orderText, whatsapp } from '../share.js';
@@ -73,7 +73,7 @@ function OrderList({ user, settings, start, go }) {
   const [users, setUsers] = useState([]);
   const can = user.permissions.pedidos === 2;
   const office = can && !user.own_only;
-  useEffect(() => { if (office) api('/orders/options').then((o) => setUsers(o.deliverers), () => {}); }, [office]);
+  useEffect(() => { if (office) get('/orders/options').then((o) => setUsers(o.deliverers), () => {}); }, [office]);
   const act = async (path, body) => {
     setFailure('');
     try { await api(path, body); toast('Pedido actualizado'); } catch (e) { setFailure(e.message); setModal(null); }
@@ -84,6 +84,7 @@ function OrderList({ user, settings, start, go }) {
   const match = (o, k) => k === 'todos' || (k === 'abiertos' ? isOpen(o) : k === 'atrasados' ? isLate(o) : o.status === k);
   const base = (data || []).filter((o) => (!seller || o.seller === seller) && `${o.id} ${o.client} ${o.zone}`.toLowerCase().includes(q.toLowerCase()));
   const rows = base.filter((o) => match(o, filter));
+  const [page, more] = useMore(rows, `${filter}|${seller}|${q}`);
   const tab = (k, label) => [k, label, ['todos', 'entregado'].includes(k) ? 0 : base.filter((o) => match(o, k)).length];
   const late = tab('atrasados', 'Atrasados');
   const sellers = [...new Set((data || []).map((o) => o.seller))];
@@ -100,7 +101,7 @@ function OrderList({ user, settings, start, go }) {
         </select>}
       </div>
       {rows.length === 0 ? <div className="panel empty">No hay pedidos con este filtro.</div> : (
-        <ul className="panel orders">{rows.map((o) => (
+        <><ul className="panel orders">{page.map((o) => (
           <li key={o.id}>
             <button className="open" onClick={() => setModal({ type: 'detail', id: o.id })}>{o.client}</button>
             <span className="total">{money(o.total)}</span>
@@ -112,7 +113,7 @@ function OrderList({ user, settings, start, go }) {
               ? <button className="soft" onClick={() => setModal({ type: 'entrega', order: o })}>Registrar entrega</button>
               : nextOf(o) && <button className="soft" onClick={() => advance(o)}>{nextOf(o)[1]}</button>}</span>
           </li>
-        ))}</ul>
+        ))}</ul>{more}</>
       )}
       {shown && <Detail order={shown} business={settings.business} onEdit={() => { startEdit(user, shown); go('pedidos/editar'); }} users={users} office={office} can={can} next={nextOf(shown)} onNext={() => advance(shown)}
         onAssign={(id) => act(`/orders/${shown.id}/assign`, { deliverer_id: id })}

@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { ArrowLeft, Check, MessageCircle, ChevronRight, Minus, Plus, RotateCcw, Store, X } from 'lucide-react';
 import { orderText, whatsapp } from '../share.js';
-import { api, useData, SearchBox, Tabs, Sheet, Field, toast, money, today } from '../ui.jsx';
+import { api, useData, SearchBox, Tabs, Sheet, Field, toast, money, today, Skeleton } from '../ui.jsx';
 
 const LOW = 10; // a partir de acá se avisa cuánto queda
 const USUAL = '*habituales';
@@ -113,7 +113,7 @@ export default function NewOrder({ user, settings, start, go }) {
     } catch (e) { setError(e.message); setBusy(false); }
   }
 
-  if (!data) return <p className="muted">{loadError || 'Cargando…'}</p>;
+  if (!data) return loadError ? <p className="error" role="alert">{loadError}</p> : <Skeleton kind="list" />;
   if (saved) return (
     <div className="saved">
       <span className="ok"><Check size={26} /></span>

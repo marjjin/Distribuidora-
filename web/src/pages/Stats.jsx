@@ -53,7 +53,7 @@ export default function Stats({ user, settings }) {
   const [seller, setSeller] = useState('');
   const [view, setView] = useState('resumen');
   const [by, setBy] = useState('sales');
-  const { data: d, error } = useData(`/stats?days=${days}${seller ? `&seller=${seller}` : ''}`);
+  const { data: d, error, busy } = useData(`/stats?days=${days}${seller ? `&seller=${seller}` : ''}`);
   const now = d?.totals.now, old = d?.totals.before;
   const rows = (d?.series || []).map((s) => ({ ...s, label: short(s.from), full: d.size === 1 ? `${FULL[new Date(`${s.from}T12:00`).getDay()]} ${short(s.from)}` : `${short(s.from)} al ${short(s.to)}` }));
   const unit = d && (d.size === 1 ? 'por día' : d.size === 7 ? 'por semana' : 'cada 4 semanas');
@@ -78,7 +78,7 @@ export default function Stats({ user, settings }) {
       </div>
       {d && (now.orders === 0 ? <div className="panel empty">No hubo entregas en este período. Probá con uno más largo.</div> : <>
         <p className="muted range">Del {short(d.from)} al {short(d.to)}, sobre pedidos entregados. {old ? `Los cambios comparan con los ${PERIOD[days]} anteriores.` : 'Todavía no hay historia suficiente para comparar con el período anterior.'}</p>
-        <div className="panel kpis">
+        <div className={busy ? 'busy' : ''} aria-busy={busy}><div className="panel kpis">
           <Kpi label="Vendido" value={compact(now.sales)} delta={old && change(now.sales, old.sales)} spark={d.series.map((s) => s.sales)} />
           {costs && <Kpi label="Ganancia" value={compact(now.profit)} delta={old && change(now.profit, old.profit)} spark={d.series.map((s) => s.profit)} />}
           {costs && <Kpi label="Margen" value={percent(now.margin, 1)} points delta={old && old.margin != null ? now.margin - old.margin : null} spark={d.series.map((s) => s.margin ?? now.margin)} />}
@@ -135,7 +135,7 @@ export default function Stats({ user, settings }) {
             <Bars limit={10} format={compact} rows={d.stock.filter((p) => p.value).sort((a, b) => b.value - a.value).map((p) => ({ name: p.name, value: p.value, alert: !p.sold, note: p.sold ? undefined : 'No se vendió en el período' }))} /></Card>
             : <Card title="Productos sin movimiento" hint="Tienen stock y no se vendieron en el período"><Bars format={number} empty="Todo lo que tiene stock se vendió." rows={d.stock.filter((p) => p.stock > 0 && !p.sold).map((p) => ({ name: p.name, value: p.stock }))} /></Card>}
         </div>}
-      </>)}
+      </div></>)}
     </Page></About.Provider>
   );
 }

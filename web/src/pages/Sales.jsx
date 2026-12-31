@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { MapPin } from 'lucide-react';
-import { api, useData, useForm, Page, Tabs, Modal, Field, money, day } from '../ui.jsx';
+import { api, useData, useForm, Page, Tabs, Modal, Field, money, day, Skeleton } from '../ui.jsx';
 import { startOrder } from './NewOrder.jsx';
 import { mapUrl } from './Delivery.jsx';
 
@@ -55,7 +55,7 @@ export function NoSale({ client, onClose }) {
 function Visits({ user, go }) {
   const { data, error, load } = useData('/visits');
   const [visit, setVisit] = useState(null);
-  if (!data) return <p className="muted">{error || 'Cargando…'}</p>;
+  if (!data) return error ? <p className="error" role="alert">{error}</p> : <Skeleton kind="rows" />;
   return (<>
     <p className="muted">Clientes que ya deberían volver a comprar, según cada cuánto lo hacen.</p>
     {data.length ? <ul className="panel stops">{data.map((c) => {
@@ -78,13 +78,13 @@ function Visits({ user, go }) {
 
 function Summary() {
   const [days, setDays] = useState(7);
-  const { data: d, error } = useData(`/sales?days=${days}`);
-  if (!d) return <p className="muted">{error || 'Cargando…'}</p>;
+  const { data: d, error, busy } = useData(`/sales?days=${days}`);
+  if (!d) return error ? <p className="error" role="alert">{error}</p> : <Skeleton kind="rows" />;
   const change = d.previous ? Math.round((d.total / d.previous - 1) * 100) : null;
   return (<>
     <Goal month={d.month} goal={d.goal} />
     <div className="choice period">{[[7, 'Últimos 7 días'], [30, 'Últimos 30 días']].map(([k, t]) => <button key={k} type="button" aria-pressed={days === k} onClick={() => setDays(k)}>{t}</button>)}</div>
-    <div className="panel grid4">
+    <div className={`panel grid4 ${busy ? 'busy' : ''}`}>
       <div>Vendido<b>{money(d.total)}</b>{change !== null && <span className={change < 0 ? 'late' : 'up'}>{change > 0 ? '+' : ''}{change}% contra el período anterior</span>}</div>
       <div>Pedidos<b>{d.orders}</b><span>{d.clients} {d.clients === 1 ? 'cliente' : 'clientes'}</span></div>
       <div>Promedio por pedido<b>{money(d.orders ? Math.round(d.total / d.orders / 100) * 100 : 0)}</b></div>

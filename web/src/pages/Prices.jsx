@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { ArrowLeft, Undo2 } from 'lucide-react';
-import { api, useData, useForm, Page, Tabs, Field, Modal, toast, money, when } from '../ui.jsx';
+import { api, useData, useForm, Page, Tabs, Field, Modal, toast, money, when, Skeleton } from '../ui.jsx';
 
 const percent = (a, b) => { const x = (b / a - 1) * 100; return `${x > 0 ? '+' : ''}${x.toLocaleString('es-AR', { maximumFractionDigits: 1 })}%`; };
 export const Back = ({ title, label, onClick }) => <span className="back"><button type="button" className="icon" aria-label={label} onClick={onClick}><ArrowLeft size={20} /></button>{title}</span>;
@@ -62,7 +62,7 @@ function Update({ user, products, reload }) {
 function History({ reload }) {
   const { data, error, load } = useData('/prices/history');
   const [undo, setUndo] = useState(null);
-  if (!data) return <p className="muted">{error || 'Cargando…'}</p>;
+  if (!data) return error ? <p className="error" role="alert">{error}</p> : <Skeleton kind="rows" />;
   if (!data.length) return <div className="panel empty">Todavía no hiciste actualizaciones de precios.</div>;
   return (<>
     <ul className="panel stops">{data.map((h) => (

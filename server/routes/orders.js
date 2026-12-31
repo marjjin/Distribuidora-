@@ -8,11 +8,16 @@ const r = Router();
 const mine = (u) => (u.own_only ? `AND (o.seller_id=${Number(u.id)} OR o.deliverer_id=${Number(u.id)})` : '');
 
 r.get('/orders', need('pedidos'), (req, res) => {
+  // Ruta y Reparto solo necesitan lo que está en la calle o por salir, y lo entregado hace poco.
+  const street = req.query.calle ? `AND (o.status IN ('aprobado','preparado','en_reparto') OR o.delivered_at>='${new Date(Date.now() - 2 * 864e5).toISOString()}')` : '';
   const orders = all(`SELECT o.*, c.name client, c.zone, c.address, c.phone, c.lat, c.lng, ${req.user.permissions.caja ? BALANCE : 'NULL'} balance, s.name seller, d.name deliverer FROM orders o
     JOIN clients c ON c.id=o.client_id JOIN users s ON s.id=o.seller_id JOIN users d ON d.id=o.deliverer_id
-    WHERE 1=1 ${mine(req.user)} ORDER BY o.id DESC LIMIT 500`);
-  const items = all(`SELECT i.order_id,i.product_id,i.id,i.qty,i.price,i.delivered_qty,p.name FROM order_items i JOIN products p ON p.id=i.product_id`);
-  for (const o of orders) o.items = items.filter((i) => i.order_id === o.id);
+    WHERE 1=1 ${mine(req.user)} ${street} ORDER BY o.id DESC LIMIT 500`);
+  const items = all(`SELECT i.order_id,i.product_id,i.id,i.qty,i.price,i.delivered_qty,p.name FROM order_items i JOIN products p ON p.id=i.product_id
+    WHERE i.order_id IN (SELECT value FROM json_each(?)) ORDER BY i.id`, JSON.stringify(orders.map((o) => o.id)));
+  const by = new Map(orders.map((o) => [o.id, o]));
+  for (const o of orders) o.items = [];
+  for (const i of items) by.get(i.order_id).items.push(i);
   res.json(orders);
 });
 // Datos mínimos para armar un pedido, sin exponer costos.

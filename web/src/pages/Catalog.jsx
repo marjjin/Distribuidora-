@@ -7,7 +7,7 @@ import { startOrder } from './NewOrder.jsx';
 import { whatsapp } from '../share.js';
 import { mapUrl } from './Delivery.jsx';
 import { LocationPicker, parsePoint } from './RoutePlan.jsx';
-import { api, useData, useForm, Page, Table, Modal, Field, Check, SearchBox, Add, Tabs, Sheet, money, toCents, fromCents, when, day } from '../ui.jsx';
+import { api, useData, useForm, Page, Table, Modal, Field, Check, SearchBox, Add, Tabs, Sheet, money, toCents, fromCents, when, day, Skeleton } from '../ui.jsx';
 
 function ClientSheet({ client: c, user, business, onOrder, onPay, onEdit, onLocate, onLink, onClose }) {
   const place = [c.address, c.zone].filter(Boolean).join(', ');
@@ -169,7 +169,7 @@ function MoveForm({ products, product, onClose }) {
 
 function Moves() {
   const { data, error } = useData('/stock/moves');
-  if (!data) return <p className="muted">{error || 'Cargando…'}</p>;
+  if (!data) return error ? <p className="error" role="alert">{error}</p> : <Skeleton kind="rows" />;
   return <Table rows={data} empty="Todavía no hay movimientos. Registrá el primer ingreso." card={(m) => ({ title: m.product, sub: `${m.reason}, ${m.user}`,
     right: <span className={`amount ${m.qty < 0 ? 'late' : ''}`}>{m.qty > 0 ? '+' : ''}{m.qty}</span>, note: <span className="muted">{when(m.at)}</span> })} cols={[
     { label: 'Fecha', render: (m) => when(m.at) }, { label: 'Producto', render: (m) => m.product },

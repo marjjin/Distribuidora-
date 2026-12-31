@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Check, CircleAlert, ClipboardList, RotateCcw } from 'lucide-react';
-import { Field, SearchBox, Sheet, Tabs, Toasts, toast, money, day } from '../ui.jsx';
+import { Field, SearchBox, Sheet, Tabs, Toasts, toast, money, day, Skeleton } from '../ui.jsx';
 import { Stepper } from './NewOrder.jsx';
 
 const STATUS = { pendiente: 'Esperando confirmación', aprobado: 'Confirmado', preparado: 'Preparado', en_reparto: 'En camino', entregado: 'Entregado', parcial: 'Entregado en parte', rechazado: 'No entregado', anulado: 'Cancelado' };
@@ -30,7 +30,7 @@ export default function Shop({ token }) {
   const categories = useMemo(() => [...new Set((data?.products || []).map((p) => p.category || 'Otros'))].sort((a, b) => a.localeCompare(b, 'es')), [data]);
 
   if (gone) return <div className="shop-off"><CircleAlert size={30} /><h1>No pudimos abrir el catálogo</h1><p className="muted">{gone}</p><button className="alt" onClick={() => location.reload()}>Probar de nuevo</button></div>;
-  if (!data) return <p className="shop-off muted">Cargando el catálogo…</p>;
+  if (!data) return <div className="shop"><main><Skeleton kind="list" /></main></div>;
   const max = (p) => p.max ?? 999;
   const set = (id, n) => { setError(''); setCart((c) => { const x = { ...c }; if (n) x[id] = n; else delete x[id]; return x; }); };
   const lines = data.products.filter((p) => cart[p.id] && max(p) > 0).map((p) => ({ p, qty: Math.min(cart[p.id], max(p)) }));

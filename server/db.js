@@ -60,6 +60,7 @@ CREATE TABLE IF NOT EXISTS supplier_payments(id INTEGER PRIMARY KEY, supplier_id
 addColumn('orders', 'source', "TEXT NOT NULL DEFAULT 'vendedor'");
 addColumn('clients', 'token', 'TEXT');
 db.exec('CREATE UNIQUE INDEX IF NOT EXISTS client_token ON clients(token)');
+for (const [t, c] of [['order_items', 'order_id'], ['order_items', 'product_id'], ['orders', 'client_id'], ['orders', 'status'], ['payments', 'client_id']]) db.exec(`CREATE INDEX IF NOT EXISTS ${t}_${c} ON ${t}(${c})`);
 addColumn('products', 'supplier_id', 'INTEGER REFERENCES suppliers(id)');
 db.exec('CREATE TABLE IF NOT EXISTS visits(id INTEGER PRIMARY KEY, client_id INTEGER NOT NULL REFERENCES clients(id), user_id INTEGER NOT NULL REFERENCES users(id), reason TEXT NOT NULL, at TEXT NOT NULL)');
 

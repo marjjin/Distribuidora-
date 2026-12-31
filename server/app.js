@@ -73,6 +73,8 @@ app.use('/api', (_req, res) => res.status(404).json({ error: 'No existe.' }));
 
 const dist = resolve('web/dist');
 if (existsSync(dist)) {
+  // Los archivos de assets llevan una huella en el nombre: si cambian, cambia el nombre.
+  app.use('/assets', express.static(resolve(dist, 'assets'), { maxAge: '1y', immutable: true }));
   app.use(express.static(dist));
   app.get('/{*path}', (_req, res) => res.sendFile(resolve(dist, 'index.html')));
 }

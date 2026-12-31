@@ -7,7 +7,7 @@ import Navigator, { speak } from './Navigator.jsx';
 import { meters, planRoute, reorder, syncVisits, visitNumbers } from '../route.js';
 
 const MapView = lazy(() => import('../Map.jsx'));
-const Map = (props) => <Suspense fallback={<div className="map" />}><MapView {...props} /></Suspense>;
+const Map = (props) => <Suspense fallback={<div className="map skel-map"><i /></div>}><MapView {...props} /></Suspense>;
 const localDay = (s) => new Intl.DateTimeFormat('en-CA').format(new Date(s));
 export const parsePoint = (s) => { const [lat, lng] = String(s || '').split(',').map(Number); return s && Number.isFinite(lat) && Number.isFinite(lng) ? { lat, lng } : null; };
 const navigateTo = (p) => `https://www.google.com/maps/dir/?api=1&destination=${p.lat},${p.lng}&travelmode=driving`;
@@ -66,7 +66,7 @@ function Load({ orders, name }) {
 }
 
 export default function RoutePlan({ user, settings, go }) {
-  const { data, error, load } = useData('/orders');
+  const { data, error, load } = useData('/orders?calle=1');
   const [who, setWho] = useState(user.id);
   const [here, setHere] = useState(null);     // desde dónde se calculó
   const [me, setMe] = useState(null);         // posición en vivo
