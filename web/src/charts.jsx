@@ -132,7 +132,7 @@ export function Heat({ rows, columns, format }) {
   const [at, setAt] = useState(null), max = Math.max(...rows.flatMap((r) => r.weeks)), color = (v) => (v ? RAMP[Math.min(4, Math.floor((v / max) ** 0.6 * 5))] : null);
   return (
     <div className="heat"><p className="readline" aria-live="polite">{at ? <><b>{format(rows[at[0]].weeks[at[1]])}</b> {rows[at[0]].name}, semana del {columns[at[1]]}</> : 'Pasá o tocá una semana para ver cuánto compró.'}</p>
-      <table onPointerLeave={() => setAt(null)}><thead><tr><th scope="col">Cliente</th>{columns.map((c, i) => <th key={c} scope="col">{(columns.length - 1 - i) % 4 === 3 || i === columns.length - 1 ? c : <span className="sr">{c}</span>}</th>)}</tr></thead>
+      <table onPointerLeave={() => setAt(null)}><thead><tr><th scope="col">Cliente</th>{columns.map((c, i) => <th key={c} scope="col">{(columns.length - 1 - i) % 4 === 3 || i === columns.length - 1 ? <bdi dir="ltr">{c}</bdi> : <span className="sr">{c}</span>}</th>)}</tr></thead>
         <tbody>{rows.map((r, a) => <tr key={r.name}><th scope="row">{r.name}</th>{r.weeks.map((v, b) => <td key={b} onPointerEnter={() => setAt([a, b])} onClick={() => setAt([a, b])}><i className={at?.[0] === a && at[1] === b ? 'on' : ''} style={{ background: color(v) || undefined }}><span className="sr">{v ? format(v) : 'Sin compras'}</span></i></td>)}</tr>)}</tbody></table>
       <p className="ramp muted">Sin compras<i />{RAMP.map((c) => <i key={c} style={{ background: c }} />)}Compró más</p></div>
   );
